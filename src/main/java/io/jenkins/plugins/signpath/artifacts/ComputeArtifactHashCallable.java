@@ -1,8 +1,7 @@
 package io.jenkins.plugins.signpath.artifacts;
 
-import hudson.FilePath;
 import hudson.remoting.VirtualChannel;
-import org.jenkinsci.remoting.RoleChecker;
+import jenkins.MasterToSlaveFileCallable;
 
 import java.io.File;
 import java.io.IOException;
@@ -15,15 +14,10 @@ import java.security.NoSuchAlgorithmException;
 import java.util.Base64;
 
 /**
- * A {@link FilePath.FileCallable} that runs on the agent and computes the Base64 encoded SHA-256 hash of the artifact file.
+ * Runs on the agent and computes the Base64 encoded SHA-256 hash of the artifact file.
  */
-public class ComputeArtifactHashCallable implements FilePath.FileCallable<String> {
+public class ComputeArtifactHashCallable extends MasterToSlaveFileCallable<String> {
     private static final long serialVersionUID = 1L;
-
-    @Override
-    public void checkRoles(RoleChecker checker) {
-        // No role restrictions: this callable only reads file content and computes a hash
-    }
 
     @Override
     public String invoke(File artifact, VirtualChannel channel) throws IOException {
