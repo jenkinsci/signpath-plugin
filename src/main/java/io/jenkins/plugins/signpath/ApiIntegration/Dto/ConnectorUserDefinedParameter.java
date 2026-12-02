@@ -1,22 +1,20 @@
-package io.jenkins.plugins.signpath.ApiIntegration.PipelineConnectorClient.Model;
+package io.jenkins.plugins.signpath.ApiIntegration.Dto;
 
-import com.squareup.moshi.Json;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
-import lombok.Setter;
 
 /**
  * A single user-defined signing-request parameter (name/value pair) as expected by the SignPath
  * Pipeline Connector. Property names match the connector's PascalCase JSON contract.
  */
 @Getter
-@Setter
 @AllArgsConstructor
 public class ConnectorUserDefinedParameter {
 
-    @Json(name = "Name")
+    @JsonProperty("Name")
     private String name;
 
-    @Json(name = "Value")
+    @JsonProperty("Value")
     private String value;
 }

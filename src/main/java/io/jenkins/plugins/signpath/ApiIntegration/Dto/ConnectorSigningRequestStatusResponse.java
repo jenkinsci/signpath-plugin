@@ -1,25 +1,18 @@
-package io.jenkins.plugins.signpath.ApiIntegration.PipelineConnectorClient.Model;
+package io.jenkins.plugins.signpath.ApiIntegration.Dto;
 
-import com.squareup.moshi.Json;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Getter;
-import lombok.Setter;
 
 /**
  * Status of a signing request as reported by the SignPath Pipeline Connector
  * ({@code GET /Jenkins/{endpointSlug}/{organizationId}/SigningRequests/{signingRequestId}/Status}).
- * Property names match the connector's PascalCase JSON contract.
  */
 @Getter
-@Setter
 public class ConnectorSigningRequestStatusResponse {
 
-    @Json(name = "status")
+    @JsonProperty("status")
     private SigningRequestStatus status;
 
-    @Json(name = "isFinalStatus")
+    @JsonProperty("isFinalStatus")
     private boolean isFinalStatus;
-
-    @Json(name = "webLink")
-    private String webLink;
-
 }

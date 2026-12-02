@@ -53,7 +53,7 @@ public class GetSignedArtifactStep extends SignPathStepBase {
         SignPathContainer container = SignPathContainer.build(context, apiConfiguration);
         return new GetSignedArtifactStepExecution(input,
                 container.getSecretRetriever(),
-                container.getPipelineConnectorFacadeFactory(),
+                container.getConnectorClientFactory(),
                 container.getTaskListener(),
                 container.getStepContext());
     }

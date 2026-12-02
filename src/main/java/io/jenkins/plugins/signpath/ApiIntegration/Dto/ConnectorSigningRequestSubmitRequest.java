@@ -1,6 +1,6 @@
-package io.jenkins.plugins.signpath.ApiIntegration.PipelineConnectorClient.Model;
+package io.jenkins.plugins.signpath.ApiIntegration.Dto;
 
-import com.squareup.moshi.Json;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -16,33 +16,33 @@ import java.util.Map;
 @Setter
 public class ConnectorSigningRequestSubmitRequest {
 
-    @Json(name = "JobFullName")
+    @JsonProperty("JobFullName")
     private String jobFullName;
 
-    @Json(name = "BuildNumber")
+    @JsonProperty("BuildNumber")
     private int buildNumber;
 
-    @Json(name = "Sha256ArtifactPath")
+    @JsonProperty("Sha256ArtifactPath")
     private String sha256ArtifactPath;
 
-    @Json(name = "SignPathProjectSlug")
+    @JsonProperty("SignPathProjectSlug")
     private String signPathProjectSlug;
 
-    @Json(name = "SignPathSigningPolicySlug")
+    @JsonProperty("SignPathSigningPolicySlug")
     private String signPathSigningPolicySlug;
 
-    @Json(name = "SignPathArtifactConfigurationSlug")
+    @JsonProperty("SignPathArtifactConfigurationSlug")
     private String signPathArtifactConfigurationSlug;
 
-    @Json(name = "SigningRequestDescription")
+    @JsonProperty("SigningRequestDescription")
     private String signingRequestDescription;
 
-    @Json(name = "InputArtifactRetrievalUrl")
+    @JsonProperty("InputArtifactRetrievalUrl")
     private String inputArtifactRetrievalUrl;
 
-    @Json(name = "InputArtifactRetrievalHttpHeaders")
+    @JsonProperty("InputArtifactRetrievalHttpHeaders")
     private Map<String, String> inputArtifactRetrievalHttpHeaders;
 
-    @Json(name = "Parameters")
+    @JsonProperty("Parameters")
     private List<ConnectorUserDefinedParameter> parameters;
 }

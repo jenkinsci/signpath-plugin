@@ -3,13 +3,12 @@ package io.jenkins.plugins.signpath;
 import hudson.Launcher;
 import hudson.model.*;
 import io.jenkins.plugins.signpath.ApiIntegration.ApiConfiguration;
-import io.jenkins.plugins.signpath.ApiIntegration.IPipelineConnectorFacadeFactory;
-import io.jenkins.plugins.signpath.ApiIntegration.PipelineConnectorFacade.PipelineConnectorFacadeFactory;
+import io.jenkins.plugins.signpath.ApiIntegration.ConnectorClientFactory;
+import io.jenkins.plugins.signpath.ApiIntegration.IConnectorClientFactory;
 import io.jenkins.plugins.signpath.Artifacts.ArtifactFileManager;
 import io.jenkins.plugins.signpath.Artifacts.DefaultArtifactFileManager;
 import io.jenkins.plugins.signpath.SecretRetrieval.CredentialBasedSecretRetriever;
 import io.jenkins.plugins.signpath.SecretRetrieval.SecretRetriever;
-import io.jenkins.plugins.signpath.Common.SignPathClientSimpleLogger;
 import jenkins.model.Jenkins;
 import lombok.Getter;
 import org.jenkinsci.plugins.workflow.steps.StepContext;
@@ -29,20 +28,20 @@ public class SignPathContainer {
     private final TaskListener taskListener;
     private final SecretRetriever secretRetriever;
     private final ArtifactFileManager artifactFileManager;
-    private final IPipelineConnectorFacadeFactory pipelineConnectorFacadeFactory;
+    private final IConnectorClientFactory connectorClientFactory;
 
     private SignPathContainer(StepContext stepContext,
                               Run<?, ?> run,
                               TaskListener taskListener,
                               SecretRetriever secretRetriever,
                               ArtifactFileManager artifactFileManager,
-                              IPipelineConnectorFacadeFactory pipelineConnectorFacadeFactory) {
+                              IConnectorClientFactory connectorClientFactory) {
         this.stepContext = stepContext;
         this.run = run;
         this.taskListener = taskListener;
         this.secretRetriever = secretRetriever;
         this.artifactFileManager = artifactFileManager;
-        this.pipelineConnectorFacadeFactory = pipelineConnectorFacadeFactory;
+        this.connectorClientFactory = connectorClientFactory;
     }
 
     public static SignPathContainer build(StepContext context, ApiConfiguration apiConfiguration)
@@ -51,15 +50,14 @@ public class SignPathContainer {
         assert listener != null;
         Run<?, ?> run = context.get(Run.class);
         Launcher launcher = context.get(Launcher.class);
-        SignPathClientSimpleLogger logger = new SignPathClientLogger(listener.getLogger());
         Jenkins jenkins = Jenkins.get();
         FingerprintMap fingerprintMap = jenkins.getFingerprintMap();
 
         SecretRetriever secretRetriever = new CredentialBasedSecretRetriever(jenkins);
         ArtifactFileManager artifactFileManager = new DefaultArtifactFileManager(fingerprintMap, run, launcher, listener);
 
-        IPipelineConnectorFacadeFactory pipelineConnectorFacadeFactory = new PipelineConnectorFacadeFactory(apiConfiguration, logger);
+        IConnectorClientFactory connectorClientFactory = new ConnectorClientFactory(apiConfiguration, listener.getLogger());
 
-        return new SignPathContainer(context, run, listener, secretRetriever, artifactFileManager, pipelineConnectorFacadeFactory);
+        return new SignPathContainer(context, run, listener, secretRetriever, artifactFileManager, connectorClientFactory);
     }
 }

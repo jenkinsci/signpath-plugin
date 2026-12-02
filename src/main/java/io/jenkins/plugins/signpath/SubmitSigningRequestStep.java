@@ -89,7 +89,7 @@ public class SubmitSigningRequestStep extends SignPathStepBase {
         return new SubmitSigningRequestStepExecution(input,
                 container.getSecretRetriever(),
                 container.getArtifactFileManager(),
-                container.getPipelineConnectorFacadeFactory(),
+                container.getConnectorClientFactory(),
                 container.getTaskListener(),
                 container.getStepContext());
     }

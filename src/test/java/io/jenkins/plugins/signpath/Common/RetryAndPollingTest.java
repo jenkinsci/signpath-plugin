@@ -1,10 +1,9 @@
-package io.jenkins.plugins.signpath.ApiIntegration.PipelineConnectorClient;
+package io.jenkins.plugins.signpath.Common;
 
 import com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder;
 import com.github.tomakehurst.wiremock.http.Fault;
 import com.github.tomakehurst.wiremock.junit.WireMockRule;
 import com.github.tomakehurst.wiremock.stubbing.Scenario;
-import io.jenkins.plugins.signpath.SignPathClientLogger;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.Response;
@@ -20,7 +19,6 @@ import java.util.List;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.function.BooleanSupplier;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
@@ -56,7 +54,7 @@ public class RetryAndPollingTest {
             server.resetAll();
             stubSequence(aResponse().withStatus(statusCode), aResponse().withStatus(200).withBody("ok"));
 
-            try (Response response = execute(MAX_DURATION, () -> false)) {
+            try (Response response = execute(MAX_DURATION)) {
                 assertEquals(200, response.code());
                 assertEquals("ok", response.body().string());
             }
@@ -70,7 +68,7 @@ public class RetryAndPollingTest {
             server.resetAll();
             stubSequence(aResponse().withStatus(statusCode).withBody("error"), aResponse().withStatus(200));
 
-            try (Response response = execute(MAX_DURATION, () -> false)) {
+            try (Response response = execute(MAX_DURATION)) {
                 assertEquals(statusCode, response.code());
                 assertEquals("error", response.body().string());
             }
@@ -82,7 +80,7 @@ public class RetryAndPollingTest {
     public void executeWithRetries_retriesIOExceptions() throws Exception {
         stubSequence(aResponse().withFault(Fault.EMPTY_RESPONSE), aResponse().withStatus(200));
 
-        try (Response response = execute(MAX_DURATION, () -> false)) {
+        try (Response response = execute(MAX_DURATION)) {
             assertEquals(200, response.code());
         }
         assertEquals(2, requestCount());
@@ -93,7 +91,7 @@ public class RetryAndPollingTest {
         server.stubFor(get(urlEqualTo("/")).willReturn(aResponse().withStatus(503).withBody("unavailable")));
 
         // attempts after 0s and 1s, the next one after the max duration
-        try (Response response = execute(Duration.ofSeconds(2), () -> false)) {
+        try (Response response = execute(Duration.ofSeconds(2))) {
             assertEquals(503, response.code());
             assertEquals("unavailable", response.body().string());
         }
@@ -104,25 +102,31 @@ public class RetryAndPollingTest {
     public void executeWithRetries_throwsLastIOExceptionWhenRetriesAreExhausted() {
         server.stubFor(get(urlEqualTo("/")).willReturn(aResponse().withFault(Fault.EMPTY_RESPONSE)));
 
-        assertThrows(IOException.class, () -> execute(Duration.ofSeconds(2), () -> false));
+        assertThrows(IOException.class, () -> execute(Duration.ofSeconds(2)));
     }
 
     @Test
     public void executeWithRetries_acceptsMaxDurationShorterThanTheRetryDelay() throws Exception {
         stubSequence(aResponse().withStatus(503), aResponse().withStatus(200));
 
-        try (Response response = execute(Duration.ofMillis(500), () -> false)) {
+        try (Response response = execute(Duration.ofMillis(500))) {
             assertEquals(503, response.code());
         }
         assertEquals(1, requestCount());
     }
 
     @Test
-    public void executeWithRetries_doesNotRetryWhenCancelled() {
+    public void executeWithRetries_doesNotRetryWhenInterrupted() {
         stubSequence(aResponse().withFault(Fault.EMPTY_RESPONSE), aResponse().withStatus(200));
 
-        assertThrows(IOException.class, () -> execute(MAX_DURATION, () -> true));
-        assertEquals(1, requestCount());
+        // like an aborted build, which cancels the running request and interrupts the thread
+        Thread.currentThread().interrupt();
+        try {
+            assertThrows(IOException.class, () -> execute(MAX_DURATION));
+        } finally {
+            Thread.interrupted();
+        }
+        assertTrue("requests: " + requestCount(), requestCount() <= 1);
     }
 
     @Test(timeout = 5000)
@@ -131,7 +135,7 @@ public class RetryAndPollingTest {
 
         AtomicReference<Exception> thrown = new AtomicReference<>();
         Thread requestThread = new Thread(() -> {
-            try (Response ignored = execute(MAX_DURATION, () -> false)) {
+            try (Response ignored = execute(MAX_DURATION)) {
                 fail("must not return a response");
             } catch (Exception e) {
                 thrown.set(e);
@@ -203,6 +207,18 @@ public class RetryAndPollingTest {
         assertEquals(1, calls.get());
     }
 
+    @Test
+    public void pollUntil_passesOnCheckedExceptions() {
+        IOException exception = assertThrows(IOException.class, () -> RetryAndPolling.pollUntil(
+                () -> {
+                    throw new IOException("checked");
+                },
+                r -> true, Duration.ofMillis(10), Duration.ofSeconds(10), r -> {
+                }));
+
+        assertEquals("checked", exception.getMessage());
+    }
+
     @Test(timeout = 5000)
     public void pollUntil_stopsWaitingWhenInterrupted() throws Exception {
         AtomicReference<Exception> thrown = new AtomicReference<>();
@@ -249,8 +265,8 @@ public class RetryAndPollingTest {
         }
     }
 
-    private Response execute(Duration maxDuration, BooleanSupplier isCancelled) throws IOException {
+    private Response execute(Duration maxDuration) throws IOException {
         Request request = new Request.Builder().url(server.url("/")).build();
-        return RetryAndPolling.executeWithRetries(httpClient, request, maxDuration, isCancelled, new SignPathClientLogger(System.out));
+        return RetryAndPolling.executeWithRetries(httpClient, request, maxDuration, System.out::println);
     }
 }

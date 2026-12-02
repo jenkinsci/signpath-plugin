@@ -1,16 +1,13 @@
 package io.jenkins.plugins.signpath;
 
-import com.cloudbees.plugins.credentials.CredentialsScope;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import hudson.FilePath;
 import hudson.model.Run;
 import hudson.model.TaskListener;
-import hudson.util.Secret;
+import io.jenkins.plugins.signpath.ApiIntegration.IConnectorClient;
+import io.jenkins.plugins.signpath.ApiIntegration.IConnectorClientFactory;
 import io.jenkins.plugins.signpath.ApiIntegration.Model.ConnectorSigningRequestModel;
 import io.jenkins.plugins.signpath.ApiIntegration.Model.SubmitSigningRequestResult;
-import io.jenkins.plugins.signpath.ApiIntegration.IPipelineConnectorFacade;
-import io.jenkins.plugins.signpath.ApiIntegration.IPipelineConnectorFacadeFactory;
-import io.jenkins.plugins.signpath.ApiIntegration.SignPathCredentials;
 import io.jenkins.plugins.signpath.Artifacts.ArtifactFileManager;
 import io.jenkins.plugins.signpath.Artifacts.ComputeArtifactHashCallable;
 import io.jenkins.plugins.signpath.Common.TemporaryFile;
@@ -21,9 +18,7 @@ import org.apache.commons.codec.binary.Hex;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang.StringUtils;
 import org.jenkinsci.plugins.workflow.steps.StepContext;
-import org.jenkinsci.plugins.workflow.steps.SynchronousNonBlockingStepExecution;
 
-import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.PrintStream;
@@ -39,27 +34,19 @@ import java.util.UUID;
  */
 @SuppressFBWarnings(value = {"SE_NO_SERIALVERSIONID", "SE_TRANSIENT_FIELD_NOT_RESTORED"},
         justification = "Resume is not supported; the execution is never serialized, so all fields are deliberately transient.")
-public class SubmitSigningRequestStepExecution extends SynchronousNonBlockingStepExecution<String> {
-    // We do not support resuming execution and therefore can mark our fields as transient (=> not serialized)
-    // If we want to support resuming, we need to remove 'transient' and make sure everything is serializable
+public class SubmitSigningRequestStepExecution extends SignPathStepExecution<String> {
     private transient final SubmitSigningRequestStepInput input;
-    private transient final SecretRetriever secretRetriever;
     private transient final ArtifactFileManager artifactFileManager;
-    private transient final IPipelineConnectorFacadeFactory pipelineConnectorFacadeFactory;
-    private transient final TaskListener taskListener;
 
     protected SubmitSigningRequestStepExecution(SubmitSigningRequestStepInput input,
                                                 SecretRetriever secretRetriever,
                                                 ArtifactFileManager artifactFileManager,
-                                                IPipelineConnectorFacadeFactory pipelineConnectorFacadeFactory,
+                                                IConnectorClientFactory connectorClientFactory,
                                                 TaskListener taskListener,
                                                 StepContext stepContext) {
-        super(stepContext);
+        super(secretRetriever, connectorClientFactory, taskListener, stepContext);
         this.input = input;
-        this.secretRetriever = secretRetriever;
         this.artifactFileManager = artifactFileManager;
-        this.pipelineConnectorFacadeFactory = pipelineConnectorFacadeFactory;
-        this.taskListener = taskListener;
     }
 
     @Override
@@ -84,9 +71,7 @@ public class SubmitSigningRequestStepExecution extends SynchronousNonBlockingSte
         }
 
         try {
-            Secret apiToken = secretRetriever.retrieveSecret(input.getApiTokenCredentialId(), new CredentialsScope[]{CredentialsScope.SYSTEM, CredentialsScope.GLOBAL});
-            SignPathCredentials credentials = new SignPathCredentials(apiToken);
-            IPipelineConnectorFacade pipelineConnectorFacade = pipelineConnectorFacadeFactory.create(credentials);
+            IConnectorClient connectorClient = createConnectorClient(input.getApiTokenCredentialId());
 
             // Resolve the build identity so the connector can locate the build and its archived artifacts.
             Run<?, ?> run = getContext().get(Run.class);
@@ -143,7 +128,7 @@ public class SubmitSigningRequestStepExecution extends SynchronousNonBlockingSte
                 logger.println("Submitting signing request...");
             }
 
-            SubmitSigningRequestResult submitResult = pipelineConnectorFacade.submitSigningRequest(model);
+            SubmitSigningRequestResult submitResult = connectorClient.submitSigningRequest(model);
             UUID signingRequestId = submitResult.getSigningRequestId();
             String webLink = submitResult.getWebLink();
 
@@ -163,36 +148,26 @@ public class SubmitSigningRequestStepExecution extends SynchronousNonBlockingSte
                     try (InputStream unsignedArtifactStream = artifactFilePath.read()) {
                         unsignedArtifact.copyFrom(unsignedArtifactStream);
                     }
-                    pipelineConnectorFacade.uploadUnsignedArtifact(
+                    connectorClient.uploadUnsignedArtifact(
                             input.getOrganizationId(),
                             signingRequestId,
                             unsignedArtifact.getFile());
                 }
             }
 
-            // waitForFinalSigningRequestStatus is skipped when outputArtifactPath is set because
-            // getSignedArtifact below already waits for the final status internally.
-            if (input.getWaitForCompletion() && !input.hasOutputArtifactPath()) {
-                pipelineConnectorFacade.waitForFinalSigningRequestStatus(input.getOrganizationId(), signingRequestId);
-            }
-
-            if (input.hasOutputArtifactPath()) {
-                // signedArtifact is a temporary download buffer on the controller, the try block ensures it is
-                // cleaned up after its contents are copied to the persistent workspace file at outputArtifactPath.
-                try (TemporaryFile signedArtifact = pipelineConnectorFacade.getSignedArtifact(input.getOrganizationId(), signingRequestId)) {
-                    FilePath outputPath = workspace.child(input.getOutputArtifactPath());
-                    try (InputStream signedArtifactStream = new FileInputStream(signedArtifact.getFile())) {
-                        outputPath.copyFrom(signedArtifactStream);
-                    }
-                }
-            }
-
+            // the step validates that outputArtifactPath is only set together with waitForCompletion
             if (input.getWaitForCompletion()) {
+                connectorClient.waitForFinalSigningRequestStatus(input.getOrganizationId(), signingRequestId);
+
+                if (input.hasOutputArtifactPath()) {
+                    downloadSignedArtifact(connectorClient, input.getOrganizationId(), signingRequestId, workspace, input.getOutputArtifactPath());
+                }
+
                 logger.println("Signing step succeeded");
             }
 
             return signingRequestId.toString();
-        } catch (SecretNotFoundException | PipelineConnectorFacadeCallException |
+        } catch (SecretNotFoundException | ConnectorException |
                  ArtifactNotFoundException | IOException | InterruptedException | NoSuchAlgorithmException |
                  DecoderException ex) {
             logger.printf("%nSigning step failed: %s%n", ex.getMessage());
