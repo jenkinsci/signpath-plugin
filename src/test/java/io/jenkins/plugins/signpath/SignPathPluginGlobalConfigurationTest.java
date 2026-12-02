@@ -3,7 +3,6 @@ package io.jenkins.plugins.signpath;
 import static org.junit.Assert.*;
 import org.junit.Before;
 import org.junit.Test;
-import org.mockito.MockitoAnnotations;
 import hudson.util.FormValidation;
 import hudson.util.FormValidation.Kind;
 import io.jenkins.plugins.signpath.TestUtils.SignPathJenkinsRule;
@@ -17,7 +16,6 @@ public class SignPathPluginGlobalConfigurationTest {
 
     @Before
     public void setUp() {
-        MockitoAnnotations.initMocks(this);
         config = new SignPathPluginGlobalConfiguration();
     }
 
