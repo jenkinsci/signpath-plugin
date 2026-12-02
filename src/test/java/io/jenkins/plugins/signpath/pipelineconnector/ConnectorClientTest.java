@@ -109,6 +109,7 @@ public class ConnectorClientTest {
 
         assertEquals(SIGNING_REQUEST_ID, result.signingRequestId());
         assertEquals(SIGNING_REQUEST_WEB_URL, result.webLink());
+        assertTrue(log(), log().contains(String.format("Submitting the signing request to the connector 'http://localhost:%d%s'...", server.port(), SIGNING_REQUESTS_PATH)));
         assertTrue(log(), log().contains("[CONNECTOR] Signing request submitted"));
 
         LoggedRequest request = singleRequest(server.findAll(postRequestedFor(urlEqualTo(SIGNING_REQUESTS_PATH))));

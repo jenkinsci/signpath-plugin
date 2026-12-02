@@ -95,11 +95,12 @@ public class ConnectorClient {
             throw new ConnectorException(String.format("Creating the signing request failed: %s", ex.getMessage()), ex);
         }
 
-        Request request = createRequestBuilder(signingRequestsUrl(input.organizationId()))
+        String url = signingRequestsUrl(input.organizationId());
+        Request request = createRequestBuilder(url)
                 .post(RequestBody.create(requestJson, JSON))
                 .build();
 
-        logger.println("The signing request is being submitted to the connector...");
+        logger.printf("Submitting the signing request to the connector '%s'...%n", url);
         ConnectorSubmitSigningRequestResponse response = readJson(send(request), ConnectorSubmitSigningRequestResponse.class);
         logConnectorLogs(response.getLogs());
 

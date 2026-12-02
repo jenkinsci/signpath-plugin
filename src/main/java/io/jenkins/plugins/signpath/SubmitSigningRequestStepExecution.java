@@ -85,12 +85,6 @@ public class SubmitSigningRequestStepExecution extends SignPathStepExecution<Str
         }
         logger.println("SHA-256 hash file archived: " + sha256ArtifactPath);
 
-        if (input.hasArtifactRetrievalUrl()) {
-            logger.printf("Submitting signing request with artifact retrieval URL '%s'...%n", input.inputArtifactRetrievalUrl());
-        } else {
-            logger.println("Submitting signing request...");
-        }
-
         SubmitSigningRequestResult submitResult = connectorClient.submitSigningRequest(input, jobFullName, buildNumber, sha256ArtifactPath);
         UUID signingRequestId = submitResult.signingRequestId();
         String webLink = submitResult.webLink();
