@@ -2,7 +2,7 @@ package io.jenkins.plugins.signpath;
 
 import java.io.PrintStream;
 
-import io.signpath.signpathclient.SignPathClientSimpleLogger;
+import io.jenkins.plugins.signpath.Common.SignPathClientSimpleLogger;
 
 public class SignPathClientLogger implements SignPathClientSimpleLogger {
     private final PrintStream printStream;

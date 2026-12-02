@@ -9,7 +9,7 @@ import io.jenkins.plugins.signpath.Artifacts.ArtifactFileManager;
 import io.jenkins.plugins.signpath.Artifacts.DefaultArtifactFileManager;
 import io.jenkins.plugins.signpath.SecretRetrieval.CredentialBasedSecretRetriever;
 import io.jenkins.plugins.signpath.SecretRetrieval.SecretRetriever;
-import io.signpath.signpathclient.SignPathClientSimpleLogger;
+import io.jenkins.plugins.signpath.Common.SignPathClientSimpleLogger;
 import jenkins.model.Jenkins;
 import lombok.Getter;
 import org.jenkinsci.plugins.workflow.steps.StepContext;

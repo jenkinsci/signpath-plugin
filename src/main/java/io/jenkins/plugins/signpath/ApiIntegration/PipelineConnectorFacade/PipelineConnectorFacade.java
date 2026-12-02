@@ -4,19 +4,19 @@ import io.jenkins.plugins.signpath.ApiIntegration.ApiConfiguration;
 import io.jenkins.plugins.signpath.ApiIntegration.Model.ConnectorSigningRequestModel;
 import io.jenkins.plugins.signpath.ApiIntegration.Model.SubmitSigningRequestResult;
 import io.jenkins.plugins.signpath.ApiIntegration.IPipelineConnectorFacade;
+import io.jenkins.plugins.signpath.ApiIntegration.PipelineConnectorClient.Model.ConnectorLogEntry;
+import io.jenkins.plugins.signpath.ApiIntegration.PipelineConnectorClient.Model.ConnectorSigningRequestStatusResponse;
+import io.jenkins.plugins.signpath.ApiIntegration.PipelineConnectorClient.Model.ConnectorSigningRequestSubmitRequest;
+import io.jenkins.plugins.signpath.ApiIntegration.PipelineConnectorClient.Model.ConnectorSubmitSigningRequestResponse;
+import io.jenkins.plugins.signpath.ApiIntegration.PipelineConnectorClient.Model.ConnectorUserDefinedParameter;
+import io.jenkins.plugins.signpath.ApiIntegration.PipelineConnectorClient.PipelineConnectorClient;
+import io.jenkins.plugins.signpath.ApiIntegration.PipelineConnectorClient.PipelineConnectorClientSettings;
 import io.jenkins.plugins.signpath.ApiIntegration.SignPathCredentials;
 import io.jenkins.plugins.signpath.Common.PluginConstants;
 import io.jenkins.plugins.signpath.Common.TemporaryFile;
 import io.jenkins.plugins.signpath.Exceptions.PipelineConnectorFacadeCallException;
-import io.signpath.signpathclient.connector.PipelineConnectorClient;
-import io.signpath.signpathclient.connector.model.ConnectorLogEntry;
-import io.signpath.signpathclient.connector.model.ConnectorSigningRequestStatusResponse;
-import io.signpath.signpathclient.connector.model.ConnectorSigningRequestSubmitRequest;
-import io.signpath.signpathclient.connector.model.ConnectorSubmitSigningRequestResponse;
-import io.signpath.signpathclient.connector.model.ConnectorUserDefinedParameter;
-import io.signpath.signpathclient.SignPathClientSettings;
-import io.signpath.signpathclient.SignPathClientException;
-import io.signpath.signpathclient.SignPathClientSimpleLogger;
+import io.jenkins.plugins.signpath.ApiIntegration.PipelineConnectorClient.SignPathClientException;
+import io.jenkins.plugins.signpath.Common.SignPathClientSimpleLogger;
 
 import java.io.File;
 import java.io.IOException;
@@ -44,7 +44,7 @@ public class PipelineConnectorFacade implements IPipelineConnectorFacade {
             baseUrl = baseUrl + "/";
         }
         this.client = new PipelineConnectorClient(baseUrl, logger,
-            new SignPathClientSettings(
+            new PipelineConnectorClientSettings(
                 apiConfiguration.getServiceUnavailableTimeoutInSeconds(),
                 apiConfiguration.getUploadAndDownloadRequestTimeoutInSeconds(),
                 apiConfiguration.getWaitForCompletionTimeoutInSeconds(),
@@ -139,17 +139,17 @@ public class PipelineConnectorFacade implements IPipelineConnectorFacade {
 
     private ConnectorSigningRequestSubmitRequest buildSubmitRequest(ConnectorSigningRequestModel submitModel) {
         ConnectorSigningRequestSubmitRequest request = new ConnectorSigningRequestSubmitRequest();
-        request.jobFullName = submitModel.getJobFullName();
-        request.buildNumber = submitModel.getBuildNumber();
-        request.sha256ArtifactPath = submitModel.getSha256ArtifactPath();
-        request.signPathProjectSlug = submitModel.getProjectSlug();
-        request.signPathSigningPolicySlug = submitModel.getSigningPolicySlug();
-        request.signPathArtifactConfigurationSlug = emptyToNull(submitModel.getArtifactConfigurationSlug());
-        request.signingRequestDescription = emptyToNull(submitModel.getDescription());
-        request.inputArtifactRetrievalUrl = emptyToNull(submitModel.getInputArtifactRetrievalUrl());
+        request.setJobFullName(submitModel.getJobFullName());
+        request.setBuildNumber(submitModel.getBuildNumber());
+        request.setSha256ArtifactPath(submitModel.getSha256ArtifactPath());
+        request.setSignPathProjectSlug(submitModel.getProjectSlug());
+        request.setSignPathSigningPolicySlug(submitModel.getSigningPolicySlug());
+        request.setSignPathArtifactConfigurationSlug(emptyToNull(submitModel.getArtifactConfigurationSlug()));
+        request.setSigningRequestDescription(emptyToNull(submitModel.getDescription()));
+        request.setInputArtifactRetrievalUrl(emptyToNull(submitModel.getInputArtifactRetrievalUrl()));
         Map<String, String> httpHeaders = submitModel.getInputArtifactRetrievalHttpHeaders();
-        request.inputArtifactRetrievalHttpHeaders = (httpHeaders != null && !httpHeaders.isEmpty()) ? httpHeaders : null;
-        request.parameters = toParameterList(submitModel.getParameters());
+        request.setInputArtifactRetrievalHttpHeaders((httpHeaders != null && !httpHeaders.isEmpty()) ? httpHeaders : null);
+        request.setParameters(toParameterList(submitModel.getParameters()));
         return request;
     }
 

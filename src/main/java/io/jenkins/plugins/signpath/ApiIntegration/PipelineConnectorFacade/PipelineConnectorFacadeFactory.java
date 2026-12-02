@@ -4,7 +4,7 @@ import io.jenkins.plugins.signpath.ApiIntegration.ApiConfiguration;
 import io.jenkins.plugins.signpath.ApiIntegration.IPipelineConnectorFacade;
 import io.jenkins.plugins.signpath.ApiIntegration.IPipelineConnectorFacadeFactory;
 import io.jenkins.plugins.signpath.ApiIntegration.SignPathCredentials;
-import io.signpath.signpathclient.SignPathClientSimpleLogger;
+import io.jenkins.plugins.signpath.Common.SignPathClientSimpleLogger;
 
 /**
  * @see IPipelineConnectorFacadeFactory
