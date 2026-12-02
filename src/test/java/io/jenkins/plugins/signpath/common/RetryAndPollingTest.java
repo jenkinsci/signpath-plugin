@@ -170,6 +170,24 @@ public class RetryAndPollingTest {
     }
 
     @Test
+    public void executeWithRetries_logsTheDelayBeforeEachRetry() throws Exception {
+        stubSequence(aResponse().withStatus(503), aResponse().withStatus(200));
+        List<String> log = new ArrayList<>();
+        Request request = new Request.Builder().url(server.url("/")).build();
+
+        try (Response ignored = RetryAndPolling.executeWithRetries(httpClient, request, MAX_DURATION, log::add)) {
+            assertEquals(List.of("Request to '" + server.url("/") + "' failed: status code 503", "Waiting 1 second before retry 1/4"), log);
+        }
+    }
+
+    @Test
+    public void formatDelay() {
+        assertEquals("1 second", RetryAndPolling.formatDelay(Duration.ofSeconds(1)));
+        assertEquals("27 seconds", RetryAndPolling.formatDelay(Duration.ofSeconds(27)));
+        assertEquals("0.8 seconds", RetryAndPolling.formatDelay(Duration.ofMillis(812)));
+    }
+
+    @Test
     public void pollUntil_returnsFirstResultThatIsDone() {
         AtomicInteger calls = new AtomicInteger();
         List<Integer> waitingFor = new ArrayList<>();

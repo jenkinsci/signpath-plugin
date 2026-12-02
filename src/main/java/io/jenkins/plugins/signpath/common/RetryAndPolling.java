@@ -11,6 +11,7 @@ import okhttp3.Response;
 import java.io.IOException;
 import java.io.InterruptedIOException;
 import java.time.Duration;
+import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.CancellationException;
 import java.util.function.Consumer;
@@ -58,12 +59,12 @@ public final class RetryAndPolling {
                         event.getLastException() != null
                                 ? event.getLastException().toString()
                                 : String.format("status code %d", event.getLastResult().code()))))
-                .onRetry(event -> {
+                .onRetryScheduled(event -> {
                     // the response of the failed attempt is not returned to the caller
                     if (event.getLastResult() != null) {
                         event.getLastResult().close();
                     }
-                    log.accept(String.format("Retry %d/%d", event.getAttemptCount(), MAX_RETRIES));
+                    log.accept(String.format("Waiting %s before retry %d/%d", formatDelay(event.getDelay()), event.getAttemptCount(), MAX_RETRIES));
                 })
                 .build();
 
@@ -119,6 +120,18 @@ public final class RetryAndPolling {
         }
 
         return result;
+    }
+
+    /// e.g. "1 second", "27 seconds" or "0.8 seconds" for a delay that is shortened to the remaining time
+    static String formatDelay(Duration delay) {
+        long millis = delay.toMillis();
+        if (millis == 1000) {
+            return "1 second";
+        }
+
+        return millis % 1000 == 0
+                ? String.format("%d seconds", millis / 1000)
+                : String.format(Locale.ROOT, "%.1f seconds", millis / 1000.0);
     }
 
     /// Failsafe shortens the last delay to the remaining time, so the last attempt happens when `maxDuration` is reached.
