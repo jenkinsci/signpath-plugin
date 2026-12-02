@@ -1,10 +1,10 @@
 package io.jenkins.plugins.signpath;
 
 import edu.umd.cs.findbugs.annotations.NonNull;
+import hudson.AbortException;
 import hudson.Extension;
 import hudson.FilePath;
 import hudson.model.TaskListener;
-import io.jenkins.plugins.signpath.exceptions.SignPathStepInvalidArgumentException;
 
 import lombok.Getter;
 import org.jenkinsci.plugins.workflow.steps.StepContext;
@@ -35,7 +35,7 @@ public class GetSignedArtifactStep extends SignPathStepBase {
     }
 
     @Override
-    public StepExecution start(StepContext context) throws SignPathStepInvalidArgumentException {
+    public StepExecution start(StepContext context) throws AbortException {
         GetSignedArtifactStepInput input =  new GetSignedArtifactStepInput(
                 ensureValidUUID(getOrganizationIdWithGlobal(), "organizationId"),
                 ensureValidUUID(getSigningRequestId(), "signingRequestId"),

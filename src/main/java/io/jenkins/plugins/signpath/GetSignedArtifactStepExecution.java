@@ -5,9 +5,6 @@ import hudson.FilePath;
 import hudson.model.TaskListener;
 import io.jenkins.plugins.signpath.apiintegration.ApiConfiguration;
 import io.jenkins.plugins.signpath.apiintegration.ConnectorClient;
-import io.jenkins.plugins.signpath.exceptions.ConnectorException;
-import io.jenkins.plugins.signpath.exceptions.SecretNotFoundException;
-import io.jenkins.plugins.signpath.exceptions.SignPathStepFailedException;
 import org.jenkinsci.plugins.workflow.steps.StepContext;
 
 import java.io.IOException;
@@ -29,21 +26,15 @@ public class GetSignedArtifactStepExecution extends SignPathStepExecution<Void> 
     }
 
     @Override
-    protected Void run() throws IOException, InterruptedException, SignPathStepFailedException {
+    protected Void run() throws IOException, InterruptedException {
         PrintStream logger = getRequired(TaskListener.class).getLogger();
-
         logger.printf("Downloading signed artifact for organization: %s and signingRequest: %s%n", input.getOrganizationId(), input.getSigningRequestId());
 
-        try {
-            FilePath workspace = getRequired(FilePath.class);
-            ConnectorClient connectorClient = createConnectorClient(input.getApiTokenCredentialId(), logger);
-            connectorClient.waitForFinalSigningRequestStatus(input.getOrganizationId(), input.getSigningRequestId());
-            downloadSignedArtifact(connectorClient, input.getOrganizationId(), input.getSigningRequestId(), workspace, input.getOutputArtifactPath());
-            logger.println("Downloading signed artifact succeeded");
-        } catch (SecretNotFoundException | ConnectorException | IOException | InterruptedException ex) {
-            logger.printf("Downloading signed artifact failed %s%n", ex.getMessage());
-            throw new SignPathStepFailedException("Downloading signed artifact failed: " + ex.getMessage(), ex);
-        }
+        FilePath workspace = getRequired(FilePath.class);
+        ConnectorClient connectorClient = createConnectorClient(input.getApiTokenCredentialId(), logger);
+        connectorClient.waitForFinalSigningRequestStatus(input.getOrganizationId(), input.getSigningRequestId());
+        downloadSignedArtifact(connectorClient, input.getOrganizationId(), input.getSigningRequestId(), workspace, input.getOutputArtifactPath());
+        logger.println("Downloading signed artifact succeeded");
 
         return null; // Void in java is just a placeholder-class for generics where we don't want a return
     }

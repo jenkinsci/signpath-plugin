@@ -293,16 +293,18 @@ public class ConnectorClient {
 
     /// Reads the JSON body and closes the response
     private static <T> T readJson(Response response, Class<T> type) throws ConnectorException {
+        T result;
         try (Response ignored = response) {
-            T result = objectMapper.readValue(response.body().string(), type);
-            if (result == null) {
-                throw new ConnectorException("The SignPath Pipeline Connector returned an empty response");
-            }
-
-            return result;
+            result = objectMapper.readValue(response.body().string(), type);
         } catch (IOException ex) {
             throw new ConnectorException(String.format("Reading the response of the SignPath Pipeline Connector failed: %s", ex.getMessage()), ex);
         }
+
+        if (result == null) {
+            throw new ConnectorException("The SignPath Pipeline Connector returned an empty response");
+        }
+
+        return result;
     }
 
     private static String formatResponseError(Response response) {
@@ -315,6 +317,6 @@ public class ConnectorClient {
 
         String additionalReason = response.code() == 401 ? " Did you provide the correct ApiToken?" : "";
         String serverMessage = responseBody.isEmpty() ? "" : String.format(" (Server reported the following message: '%s')", responseBody);
-        return String.format("Error %d.%s%s", response.code(), additionalReason, serverMessage);
+        return String.format("The SignPath Pipeline Connector returned status code %d.%s%s", response.code(), additionalReason, serverMessage);
     }
 }

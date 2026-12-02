@@ -1,7 +1,7 @@
 package io.jenkins.plugins.signpath;
 
+import hudson.AbortException;
 import io.jenkins.plugins.signpath.apiintegration.ApiConfiguration;
-import io.jenkins.plugins.signpath.exceptions.SignPathStepInvalidArgumentException;
 import lombok.Getter;
 import org.jenkinsci.plugins.workflow.steps.Step;
 import org.kohsuke.stapler.DataBoundSetter;
@@ -57,18 +57,18 @@ public abstract class SignPathStepBase extends Step {
         this.waitForCompletionTimeoutInSeconds = waitForCompletionTimeoutInSeconds;
     }
 
-    protected ApiConfiguration getAndValidateApiConfiguration() throws SignPathStepInvalidArgumentException {
+    protected ApiConfiguration getAndValidateApiConfiguration() throws AbortException {
         String connectorUrl = SignPathPluginGlobalConfiguration.get().getConnectorURL();
         if (connectorUrl == null || connectorUrl.isEmpty()) {
-            throw new SignPathStepInvalidArgumentException("connectorUrl must be configured in Jenkins system configuration under 'Code Signing with SignPath'");
+            throw new AbortException("connectorUrl must be configured in Jenkins system configuration under 'Code Signing with SignPath'");
         }
         if (!SignPathPluginGlobalConfiguration.isValidUrl(connectorUrl)) {
-            throw new SignPathStepInvalidArgumentException(connectorUrl + " must be a valid url");
+            throw new AbortException(connectorUrl + " must be a valid url");
         }
 
         String endpointSlug = getConnectorEndpointSlugWithGlobal();
         if (endpointSlug == null || endpointSlug.isEmpty()) {
-            throw new SignPathStepInvalidArgumentException("connectorEndpointSlug must be configured in Jenkins system configuration under 'Code Signing with SignPath' or set at the step level");
+            throw new AbortException("connectorEndpointSlug must be configured in Jenkins system configuration under 'Code Signing with SignPath' or set at the step level");
         }
 
         return new ApiConfiguration(
@@ -79,17 +79,17 @@ public abstract class SignPathStepBase extends Step {
                 getWaitForCompletionTimeoutInSeconds());
     }
 
-    protected UUID ensureValidUUID(String input, String name) throws SignPathStepInvalidArgumentException {
+    protected UUID ensureValidUUID(String input, String name) throws AbortException {
         if (!SignPathPluginGlobalConfiguration.isValidUUID(ensureNotNull(input, name))) {
-            throw new SignPathStepInvalidArgumentException(name + " must be a valid uuid");
+            throw new AbortException(name + " must be a valid uuid");
         }
 
         return UUID.fromString(input);
     }
 
-    protected String ensureNotNull(String input, String name) throws SignPathStepInvalidArgumentException {
+    protected String ensureNotNull(String input, String name) throws AbortException {
         if (input == null)
-            throw new SignPathStepInvalidArgumentException(name + " must be set");
+            throw new AbortException(name + " must be set");
 
         return input;
     }

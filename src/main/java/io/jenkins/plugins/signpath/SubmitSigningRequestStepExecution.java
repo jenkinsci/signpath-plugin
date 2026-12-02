@@ -1,6 +1,7 @@
 package io.jenkins.plugins.signpath;
 
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
+import hudson.AbortException;
 import hudson.FilePath;
 import hudson.Launcher;
 import hudson.model.Run;
@@ -12,7 +13,6 @@ import io.jenkins.plugins.signpath.apiintegration.model.SubmitSigningRequestResu
 import io.jenkins.plugins.signpath.artifacts.ArtifactFileManager;
 import io.jenkins.plugins.signpath.artifacts.ComputeArtifactHashCallable;
 import io.jenkins.plugins.signpath.common.TemporaryFile;
-import io.jenkins.plugins.signpath.exceptions.*;
 import jenkins.model.Jenkins;
 import org.jenkinsci.plugins.workflow.steps.StepContext;
 
@@ -37,7 +37,7 @@ public class SubmitSigningRequestStepExecution extends SignPathStepExecution<Str
     }
 
     @Override
-    protected String run() throws IOException, InterruptedException, SignPathStepFailedException {
+    protected String run() throws IOException, InterruptedException {
         TaskListener listener = getRequired(TaskListener.class);
         PrintStream logger = listener.getLogger();
 
@@ -57,101 +57,89 @@ public class SubmitSigningRequestStepExecution extends SignPathStepExecution<Str
             }
         }
 
-        try {
-            ConnectorClient connectorClient = createConnectorClient(input.getApiTokenCredentialId(), logger);
+        ConnectorClient connectorClient = createConnectorClient(input.getApiTokenCredentialId(), logger);
 
-            // Resolve the build identity so the connector can locate the build and its archived artifacts.
-            Run<?, ?> run = getRequired(Run.class);
-            String jobFullName = run.getParent().getFullName();
-            int buildNumber = run.getNumber();
-            logger.printf("[PARAM] jobFullName: %s%n", jobFullName);
-            logger.printf("[PARAM] buildNumber: %d%n", buildNumber);
+        // Resolve the build identity so the connector can locate the build and its archived artifacts.
+        Run<?, ?> run = getRequired(Run.class);
+        String jobFullName = run.getParent().getFullName();
+        int buildNumber = run.getNumber();
+        logger.printf("[PARAM] jobFullName: %s%n", jobFullName);
+        logger.printf("[PARAM] buildNumber: %d%n", buildNumber);
 
-            // Resolve the artifact in the agent workspace
-            FilePath workspace = getRequired(FilePath.class);
-
-            FilePath artifactFilePath = workspace.child(input.getInputArtifactPath());
-            if (!artifactFilePath.exists()) {
-                throw new ArtifactNotFoundException(String.format(
-                        "The artifact at path '%s' was not found in the workspace.", input.getInputArtifactPath()));
-            }
-
-            // Compute SHA-256 hash on the agent
-            logger.println("Computing SHA-256 hash of artifact on agent...");
-            String sha256Base64 = artifactFilePath.act(new ComputeArtifactHashCallable());
-
-            // Archive the .sha256 sidecar (base64-encoded hash) so the connector can read the expected hash.
-            String sha256ArtifactPath = input.getInputArtifactPath() + ".sha256";
-            try (TemporaryFile hashFile = new TemporaryFile(sha256ArtifactPath)) {
-                Files.writeString(hashFile.getFile().toPath(), sha256Base64);
-                new ArtifactFileManager(Jenkins.get().getFingerprintMap(), run, getRequired(Launcher.class), listener)
-                        .storeArtifact(hashFile, sha256ArtifactPath);
-            }
-            logger.println("SHA-256 hash file archived: " + sha256ArtifactPath);
-
-            ConnectorSigningRequestModel model = ConnectorSigningRequestModel.builder()
-                    .organizationId(input.getOrganizationId())
-                    .jobFullName(jobFullName)
-                    .buildNumber(buildNumber)
-                    .sha256ArtifactPath(sha256ArtifactPath)
-                    .projectSlug(input.getProjectSlug())
-                    .artifactConfigurationSlug(input.getArtifactConfigurationSlug())
-                    .signingPolicySlug(input.getSigningPolicySlug())
-                    .description(input.getDescription())
-                    .parameters(input.getParameters())
-                    .inputArtifactRetrievalUrl(input.getInputArtifactRetrievalUrl())
-                    .inputArtifactRetrievalHttpHeaders(input.getInputArtifactRetrievalHttpHeaders())
-                    .build();
-
-            if (input.hasArtifactRetrievalUrl()) {
-                logger.printf("Submitting signing request with artifact retrieval URL '%s'...%n", input.getInputArtifactRetrievalUrl());
-            } else {
-                logger.println("Submitting signing request...");
-            }
-
-            SubmitSigningRequestResult submitResult = connectorClient.submitSigningRequest(model);
-            UUID signingRequestId = submitResult.getSigningRequestId();
-            String webLink = submitResult.getWebLink();
-
-            if (webLink != null && !webLink.isEmpty()) {
-                logger.printf("Signing request URL: %s%n", webLink);
-            } else {
-                logger.println("WARNING: Signing request URL was not provided by the server.");
-            }
-
-            // In retrieval-link mode SignPath downloads the artifact itself,
-            // otherwise the plugin uploads it to the connector.
-            if (!input.hasArtifactRetrievalUrl()) {
-                logger.printf("Uploading unsigned artifact '%s'...%n", input.getInputArtifactPath());
-                // The artifact may live on a remote agent, so it is copied to a temporary file on the
-                // controller from where it can be uploaded.
-                try (TemporaryFile unsignedArtifact = new TemporaryFile(input.getInputArtifactPath())) {
-                    try (InputStream unsignedArtifactStream = artifactFilePath.read()) {
-                        unsignedArtifact.copyFrom(unsignedArtifactStream);
-                    }
-                    connectorClient.uploadUnsignedArtifact(
-                            input.getOrganizationId(),
-                            signingRequestId,
-                            unsignedArtifact.getFile());
-                }
-            }
-
-            // the step validates that outputArtifactPath is only set together with waitForCompletion
-            if (input.getWaitForCompletion()) {
-                connectorClient.waitForFinalSigningRequestStatus(input.getOrganizationId(), signingRequestId);
-
-                if (input.hasOutputArtifactPath()) {
-                    downloadSignedArtifact(connectorClient, input.getOrganizationId(), signingRequestId, workspace, input.getOutputArtifactPath());
-                }
-
-                logger.println("Signing step succeeded");
-            }
-
-            return signingRequestId.toString();
-        } catch (SecretNotFoundException | ConnectorException |
-                 ArtifactNotFoundException | IOException | InterruptedException ex) {
-            logger.printf("%nSigning step failed: %s%n", ex.getMessage());
-            throw new SignPathStepFailedException("Signing step failed: " + ex.getMessage(), ex);
+        // Resolve the artifact in the agent workspace
+        FilePath workspace = getRequired(FilePath.class);
+        FilePath artifactFilePath = workspace.child(input.getInputArtifactPath());
+        if (!artifactFilePath.exists()) {
+            throw new AbortException(String.format("The artifact at path '%s' was not found in the workspace.", input.getInputArtifactPath()));
         }
+
+        // Compute SHA-256 hash on the agent
+        logger.println("Computing SHA-256 hash of artifact on agent...");
+        String sha256Base64 = artifactFilePath.act(new ComputeArtifactHashCallable());
+
+        // Archive the .sha256 sidecar (base64-encoded hash) so the connector can read the expected hash.
+        String sha256ArtifactPath = input.getInputArtifactPath() + ".sha256";
+        try (TemporaryFile hashFile = new TemporaryFile(sha256ArtifactPath)) {
+            Files.writeString(hashFile.getFile().toPath(), sha256Base64);
+            new ArtifactFileManager(Jenkins.get().getFingerprintMap(), run, getRequired(Launcher.class), listener)
+                    .storeArtifact(hashFile, sha256ArtifactPath);
+        }
+        logger.println("SHA-256 hash file archived: " + sha256ArtifactPath);
+
+        if (input.hasArtifactRetrievalUrl()) {
+            logger.printf("Submitting signing request with artifact retrieval URL '%s'...%n", input.getInputArtifactRetrievalUrl());
+        } else {
+            logger.println("Submitting signing request...");
+        }
+
+        ConnectorSigningRequestModel model = ConnectorSigningRequestModel.builder()
+                .organizationId(input.getOrganizationId())
+                .jobFullName(jobFullName)
+                .buildNumber(buildNumber)
+                .sha256ArtifactPath(sha256ArtifactPath)
+                .projectSlug(input.getProjectSlug())
+                .artifactConfigurationSlug(input.getArtifactConfigurationSlug())
+                .signingPolicySlug(input.getSigningPolicySlug())
+                .description(input.getDescription())
+                .parameters(input.getParameters())
+                .inputArtifactRetrievalUrl(input.getInputArtifactRetrievalUrl())
+                .inputArtifactRetrievalHttpHeaders(input.getInputArtifactRetrievalHttpHeaders())
+                .build();
+        SubmitSigningRequestResult submitResult = connectorClient.submitSigningRequest(model);
+        UUID signingRequestId = submitResult.getSigningRequestId();
+        String webLink = submitResult.getWebLink();
+
+        if (webLink != null && !webLink.isEmpty()) {
+            logger.printf("Signing request URL: %s%n", webLink);
+        } else {
+            logger.println("WARNING: Signing request URL was not provided by the server.");
+        }
+
+        // In retrieval-link mode SignPath downloads the artifact itself,
+        // otherwise the plugin uploads it to the connector.
+        if (!input.hasArtifactRetrievalUrl()) {
+            logger.printf("Uploading unsigned artifact '%s'...%n", input.getInputArtifactPath());
+            // The artifact may live on a remote agent, so it is copied to a temporary file on the
+            // controller from where it can be uploaded.
+            try (TemporaryFile unsignedArtifact = new TemporaryFile(input.getInputArtifactPath())) {
+                try (InputStream unsignedArtifactStream = artifactFilePath.read()) {
+                    unsignedArtifact.copyFrom(unsignedArtifactStream);
+                }
+                connectorClient.uploadUnsignedArtifact(input.getOrganizationId(), signingRequestId, unsignedArtifact.getFile());
+            }
+        }
+
+        // the step validates that outputArtifactPath is only set together with waitForCompletion
+        if (input.getWaitForCompletion()) {
+            connectorClient.waitForFinalSigningRequestStatus(input.getOrganizationId(), signingRequestId);
+
+            if (input.hasOutputArtifactPath()) {
+                downloadSignedArtifact(connectorClient, input.getOrganizationId(), signingRequestId, workspace, input.getOutputArtifactPath());
+            }
+
+            logger.println("Signing step succeeded");
+        }
+
+        return signingRequestId.toString();
     }
 }

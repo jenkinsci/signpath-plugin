@@ -3,13 +3,12 @@ package io.jenkins.plugins.signpath;
 import com.cloudbees.plugins.credentials.CredentialsScope;
 import edu.umd.cs.findbugs.annotations.NonNull;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
+import hudson.AbortException;
 import hudson.FilePath;
 import hudson.util.Secret;
 import io.jenkins.plugins.signpath.apiintegration.ApiConfiguration;
 import io.jenkins.plugins.signpath.apiintegration.ConnectorClient;
 import io.jenkins.plugins.signpath.common.TemporaryFile;
-import io.jenkins.plugins.signpath.exceptions.ConnectorException;
-import io.jenkins.plugins.signpath.exceptions.SecretNotFoundException;
 import io.jenkins.plugins.signpath.secretretrieval.SecretRetriever;
 import jenkins.model.Jenkins;
 import org.jenkinsci.plugins.workflow.steps.StepContext;
@@ -51,7 +50,7 @@ public abstract class SignPathStepExecution<T> extends SynchronousNonBlockingSte
         return value;
     }
 
-    protected ConnectorClient createConnectorClient(String apiTokenCredentialId, PrintStream logger) throws SecretNotFoundException {
+    protected ConnectorClient createConnectorClient(String apiTokenCredentialId, PrintStream logger) throws AbortException {
         Secret apiToken = new SecretRetriever(Jenkins.get()).retrieveSecret(apiTokenCredentialId, API_TOKEN_SCOPES);
         connectorClient = new ConnectorClient(apiConfiguration, apiToken.getPlainText(), buildUserAgent(), logger);
         return connectorClient;
@@ -59,7 +58,7 @@ public abstract class SignPathStepExecution<T> extends SynchronousNonBlockingSte
 
     /// Downloads the signed artifact into the workspace, which may be on an agent
     protected static void downloadSignedArtifact(ConnectorClient client, UUID organizationId, UUID signingRequestId, FilePath workspace, String outputArtifactPath)
-            throws IOException, InterruptedException, ConnectorException {
+            throws IOException, InterruptedException {
         // the temporary file on the controller is deleted after its content is copied to the workspace
         try (TemporaryFile signedArtifact = client.downloadSignedArtifact(organizationId, signingRequestId);
              InputStream signedArtifactStream = new FileInputStream(signedArtifact.getFile())) {

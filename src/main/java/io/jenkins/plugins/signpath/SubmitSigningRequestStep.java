@@ -1,12 +1,12 @@
 package io.jenkins.plugins.signpath;
 
 import edu.umd.cs.findbugs.annotations.NonNull;
+import hudson.AbortException;
 import hudson.Extension;
 import hudson.FilePath;
 import hudson.Launcher;
 import hudson.model.Run;
 import hudson.model.TaskListener;
-import io.jenkins.plugins.signpath.exceptions.SignPathStepInvalidArgumentException;
 import lombok.Getter;
 import org.jenkinsci.plugins.workflow.steps.StepContext;
 import org.jenkinsci.plugins.workflow.steps.StepDescriptor;
@@ -54,14 +54,14 @@ public class SubmitSigningRequestStep extends SignPathStepBase {
     }
 
     @Override
-    public StepExecution start(StepContext context) throws SignPathStepInvalidArgumentException {
+    public StepExecution start(StepContext context) throws AbortException {
         if (getOutputArtifactPath() != null && !getOutputArtifactPath().isEmpty() && !getWaitForCompletion()) {
-            throw new SignPathStepInvalidArgumentException("outputArtifactPath can only be set if waitForCompletion is true");
+            throw new AbortException("outputArtifactPath can only be set if waitForCompletion is true");
         }
 
         if (getInputArtifactRetrievalHttpHeaders() != null && !getInputArtifactRetrievalHttpHeaders().isEmpty()
                 && (getInputArtifactRetrievalUrl() == null || getInputArtifactRetrievalUrl().isEmpty())) {
-            throw new SignPathStepInvalidArgumentException("inputArtifactRetrievalHttpHeaders can only be provided together with inputArtifactRetrievalUrl");
+            throw new AbortException("inputArtifactRetrievalHttpHeaders can only be provided together with inputArtifactRetrievalUrl");
         }
 
         SubmitSigningRequestStepInput input = new SubmitSigningRequestStepInput(

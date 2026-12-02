@@ -5,7 +5,7 @@ import com.cloudbees.plugins.credentials.CredentialsStore;
 import com.cloudbees.plugins.credentials.domains.Domain;
 import com.cloudbees.plugins.credentials.impl.UsernamePasswordCredentialsImpl;
 import hudson.util.Secret;
-import io.jenkins.plugins.signpath.exceptions.SecretNotFoundException;
+import hudson.AbortException;
 import io.jenkins.plugins.signpath.testutils.CredentialStoreUtils;
 import io.jenkins.plugins.signpath.testutils.Some;
 import jenkins.model.Jenkins;
@@ -40,7 +40,7 @@ public class SecretRetrieverTest {
     }
 
     @Test
-    public void retrieveSecret() throws IOException, SecretNotFoundException {
+    public void retrieveSecret() throws IOException, AbortException {
         String id = Some.stringNonEmpty();
         String secret = Some.stringNonEmpty();
         CredentialStoreUtils.addCredentials(credentialStore, CredentialsScope.SYSTEM, id, secret);
@@ -53,7 +53,7 @@ public class SecretRetrieverTest {
     }
     
     @Test
-    public void retrieveSecretNoScopeRestriction() throws IOException, SecretNotFoundException {
+    public void retrieveSecretNoScopeRestriction() throws IOException, AbortException {
         String id = Some.stringNonEmpty();
         String secret = Some.stringNonEmpty();
         CredentialStoreUtils.addCredentials(credentialStore, CredentialsScope.USER, id, secret);
@@ -67,7 +67,7 @@ public class SecretRetrieverTest {
     }
     
     @Test
-    public void retrieveSecret_withDifferentDomain_works() throws IOException, SecretNotFoundException {
+    public void retrieveSecret_withDifferentDomain_works() throws IOException, AbortException {
         String id = Some.stringNonEmpty();
         String secret = Some.stringNonEmpty();
         String domainName = Some.stringNonEmpty();
@@ -91,7 +91,7 @@ public class SecretRetrieverTest {
         ThrowingRunnable act = () -> sut.retrieveSecret(nonExistingId, SYSTEM_ONLY);
 
         // ASSERT
-        Throwable ex = assertThrows(SecretNotFoundException.class, act);
+        Throwable ex = assertThrows(AbortException.class, act);
         assertEquals(ex.getMessage(), String.format("The secret '%s' could not be found in the credential store.", nonExistingId));
     }
 
@@ -105,7 +105,7 @@ public class SecretRetrieverTest {
         ThrowingRunnable act = () -> sut.retrieveSecret(id, SYSTEM_ONLY);
 
         // ASSERT
-        Throwable ex = assertThrows(SecretNotFoundException.class, act);
+        Throwable ex = assertThrows(AbortException.class, act);
         assertEquals(ex.getMessage(), String.format("The secret '%s' was configured with scope 'Global (Jenkins, nodes, items, all child items, etc)' but needs to be in scope(s) 'System (Jenkins and nodes only)'.", id));
     }
     
@@ -119,7 +119,7 @@ public class SecretRetrieverTest {
         ThrowingRunnable act = () -> sut.retrieveSecret(id, new CredentialsScope[] { CredentialsScope.SYSTEM, CredentialsScope.USER, });
 
         // ASSERT
-        Throwable ex = assertThrows(SecretNotFoundException.class, act);
+        Throwable ex = assertThrows(AbortException.class, act);
         assertEquals(ex.getMessage(), String.format("The secret '%s' was configured with scope 'Global (Jenkins, nodes, items, all child items, etc)' but needs to be in scope(s) 'System (Jenkins and nodes only)' or 'User'.", id));
     }
 
@@ -133,7 +133,7 @@ public class SecretRetrieverTest {
         ThrowingRunnable act = () -> sut.retrieveSecret(id, SYSTEM_ONLY);
 
         // ASSERT
-        Throwable ex = assertThrows(SecretNotFoundException.class, act);
+        Throwable ex = assertThrows(AbortException.class, act);
         assertEquals(ex.getMessage(), String.format("The secret '%s' was configured with scope '<null>' but needs to be in scope(s) 'System (Jenkins and nodes only)'.", id));
     }
 
@@ -148,7 +148,7 @@ public class SecretRetrieverTest {
         ThrowingRunnable act = () -> sut.retrieveSecret(id, SYSTEM_ONLY);
 
         // ASSERT
-        Throwable ex = assertThrows(SecretNotFoundException.class, act);
+        Throwable ex = assertThrows(AbortException.class, act);
         assertEquals(ex.getMessage(), String.format("The secret '%s' could not be found in the credential store.", id));
     }
 }

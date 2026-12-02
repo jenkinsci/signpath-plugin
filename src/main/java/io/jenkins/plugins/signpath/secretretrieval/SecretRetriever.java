@@ -3,8 +3,8 @@ package io.jenkins.plugins.signpath.secretretrieval;
 import com.cloudbees.plugins.credentials.CredentialsMatchers;
 import com.cloudbees.plugins.credentials.CredentialsProvider;
 import com.cloudbees.plugins.credentials.CredentialsScope;
+import hudson.AbortException;
 import hudson.util.Secret;
-import io.jenkins.plugins.signpath.exceptions.SecretNotFoundException;
 import jenkins.model.Jenkins;
 import org.jenkinsci.plugins.plaincredentials.StringCredentials;
 
@@ -31,16 +31,16 @@ public class SecretRetriever {
      * @param id            the secret ID (as configured in the UI)
      * @param allowedScopes the scopes the credential may have, any scope if empty
      * @return the secret
-     * @throws SecretNotFoundException if the secret is not found or has another scope
+     * @throws AbortException if the secret is not found or has another scope
      */
-    public Secret retrieveSecret(String id, CredentialsScope[] allowedScopes) throws SecretNotFoundException {
+    public Secret retrieveSecret(String id, CredentialsScope[] allowedScopes) throws AbortException {
         List<StringCredentials> credentials =
                 // authentication: null => SYSTEM, but with no warnings for using deprecated fields
                 CredentialsProvider.lookupCredentialsInItemGroup(StringCredentials.class, jenkins, null, Collections.emptyList());
         StringCredentials credential = CredentialsMatchers.firstOrNull(credentials, CredentialsMatchers.withId(id));
 
         if (credential == null) {
-            throw new SecretNotFoundException(String.format("The secret '%s' could not be found in the credential store.", id));
+            throw new AbortException(String.format("The secret '%s' could not be found in the credential store.", id));
         }
 
         CredentialsScope credentialScope = credential.getScope();
@@ -50,7 +50,7 @@ public class SecretRetriever {
                     .map(CredentialsScope::getDisplayName)
                     .collect(Collectors.joining("' or '"));
 
-            throw new SecretNotFoundException(
+            throw new AbortException(
                     String.format("The secret '%s' was configured with scope '%s' but needs to be in scope(s) '%s'.",
                             id, scopeName, allowedScopeNames));
         }

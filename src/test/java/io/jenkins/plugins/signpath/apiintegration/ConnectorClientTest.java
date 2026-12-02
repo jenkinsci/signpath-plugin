@@ -141,6 +141,7 @@ public class ConnectorClientTest {
                 .inputArtifactRetrievalHttpHeaders(Collections.singletonMap("Authorization", "Bearer xyz"))
                 .build());
 
+
         String body = singleRequest(server.findAll(postRequestedFor(urlEqualTo(SIGNING_REQUESTS_PATH)))).getBodyAsString();
         assertTrue(body, body.contains("\"InputArtifactRetrievalUrl\":\"https://example.com/artifact.zip\""));
         assertTrue(body, body.contains("\"InputArtifactRetrievalHttpHeaders\":{\"Authorization\":\"Bearer xyz\"}"));
@@ -220,7 +221,7 @@ public class ConnectorClientTest {
         ConnectorException exception = assertThrows(ConnectorException.class, () ->
                 connectorClient.waitForFinalSigningRequestStatus(ORG_ID, SIGNING_REQUEST_ID));
 
-        assertTrue(exception.getMessage(), exception.getMessage().startsWith("Error 404."));
+        assertTrue(exception.getMessage(), exception.getMessage().startsWith("The SignPath Pipeline Connector returned status code 404."));
         singleRequest(server.findAll(getRequestedFor(urlEqualTo(SIGNING_REQUEST_PATH + "/Status"))));
     }
 

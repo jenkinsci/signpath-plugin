@@ -99,7 +99,9 @@ public class GetSignedArtifactStepEndToEndTest {
 
         // ASSERT
         assertEquals(Result.FAILURE, run.getResult());
-        assertTrue(run.getLog().contains("SignPathStepInvalidArgumentException"));
+        assertTrue(run.getLog(), run.getLog().contains("ERROR: organizationId must be set"));
+        // an AbortException is reported without a stack trace
+        assertFalse(run.getLog(), run.getLog().contains("\tat "));
     }
 
     private WorkflowJob createWorkflowJob(String apiTokenCredentialId,
