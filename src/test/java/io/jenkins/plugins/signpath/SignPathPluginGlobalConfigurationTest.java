@@ -5,7 +5,7 @@ import org.junit.Before;
 import org.junit.Test;
 import hudson.util.FormValidation;
 import hudson.util.FormValidation.Kind;
-import io.jenkins.plugins.signpath.TestUtils.SignPathJenkinsRule;
+import io.jenkins.plugins.signpath.testutils.SignPathJenkinsRule;
 import org.junit.Rule;
 
 public class SignPathPluginGlobalConfigurationTest {

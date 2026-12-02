@@ -7,7 +7,7 @@ import hudson.FilePath;
 import hudson.Launcher;
 import hudson.model.Run;
 import hudson.model.TaskListener;
-import io.jenkins.plugins.signpath.Exceptions.SignPathStepInvalidArgumentException;
+import io.jenkins.plugins.signpath.exceptions.SignPathStepInvalidArgumentException;
 import lombok.Getter;
 import org.jenkinsci.plugins.workflow.steps.StepContext;
 import org.jenkinsci.plugins.workflow.steps.StepDescriptor;

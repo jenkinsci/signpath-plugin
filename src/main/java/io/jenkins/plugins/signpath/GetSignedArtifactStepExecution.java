@@ -3,11 +3,11 @@ package io.jenkins.plugins.signpath;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import hudson.FilePath;
 import hudson.model.TaskListener;
-import io.jenkins.plugins.signpath.ApiIntegration.ApiConfiguration;
-import io.jenkins.plugins.signpath.ApiIntegration.ConnectorClient;
-import io.jenkins.plugins.signpath.Exceptions.ConnectorException;
-import io.jenkins.plugins.signpath.Exceptions.SecretNotFoundException;
-import io.jenkins.plugins.signpath.Exceptions.SignPathStepFailedException;
+import io.jenkins.plugins.signpath.apiintegration.ApiConfiguration;
+import io.jenkins.plugins.signpath.apiintegration.ConnectorClient;
+import io.jenkins.plugins.signpath.exceptions.ConnectorException;
+import io.jenkins.plugins.signpath.exceptions.SecretNotFoundException;
+import io.jenkins.plugins.signpath.exceptions.SignPathStepFailedException;
 import org.jenkinsci.plugins.workflow.steps.StepContext;
 
 import java.io.IOException;

@@ -6,7 +6,7 @@ import com.github.tomakehurst.wiremock.junit.WireMockRule;
 import hudson.FilePath;
 import hudson.model.Result;
 import hudson.model.queue.QueueTaskFuture;
-import io.jenkins.plugins.signpath.TestUtils.*;
+import io.jenkins.plugins.signpath.testutils.*;
 import org.jenkinsci.plugins.workflow.job.WorkflowJob;
 import org.jenkinsci.plugins.workflow.job.WorkflowRun;
 import org.junit.Rule;
