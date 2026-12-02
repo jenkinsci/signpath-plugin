@@ -136,7 +136,7 @@ public class CredentialBasedSecretRetrieverTest {
     }
 
     @Test
-    public void retrieveSecret_wrongCredentialType_throws() throws IOException {
+    public void retrieveSecret_wrongCredentialType_throws() throws Exception {
         String id = Some.stringNonEmpty();
         String secret = Some.stringNonEmpty();
         Domain domain = credentialStore.getDomains().get(0);

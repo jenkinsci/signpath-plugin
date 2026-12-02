@@ -24,7 +24,7 @@ import java.util.UUID;
  * The common part of the step executions: creating the connector client, downloading the signed artifact and
  * aborting running requests when the build is aborted.
  */
-@SuppressFBWarnings(value = {"SE_NO_SERIALVERSIONID", "SE_TRANSIENT_FIELD_NOT_RESTORED"},
+@SuppressFBWarnings(value = "SE_TRANSIENT_FIELD_NOT_RESTORED",
         justification = "Resume is not supported; the execution is never serialized, so all fields are deliberately transient.")
 public abstract class SignPathStepExecution<T> extends SynchronousNonBlockingStepExecution<T> {
     // We do not support resuming execution and therefore can mark our fields as transient (=> not serialized)
