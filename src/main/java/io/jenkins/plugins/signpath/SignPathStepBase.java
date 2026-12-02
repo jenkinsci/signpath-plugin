@@ -28,7 +28,7 @@ public abstract class SignPathStepBase extends Step {
     private String connectorEndpointSlug;
     private String apiTokenCredentialId = DEFAULT_API_TOKEN_CREDENTIAL_ID;
 
-    public String getConnectorEndpointSlugWithGlobal() {
+    private String getConnectorEndpointSlugWithGlobal() {
         return stepOrGlobal(connectorEndpointSlug, SignPathPluginGlobalConfiguration.get().getConnectorEndpointSlug());
     }
 
@@ -57,7 +57,7 @@ public abstract class SignPathStepBase extends Step {
         this.waitForCompletionTimeoutInSeconds = waitForCompletionTimeoutInSeconds;
     }
 
-    public ApiConfiguration getAndValidateApiConfiguration() throws SignPathStepInvalidArgumentException {
+    protected ApiConfiguration getAndValidateApiConfiguration() throws SignPathStepInvalidArgumentException {
         String connectorUrl = SignPathPluginGlobalConfiguration.get().getConnectorURL();
         if (connectorUrl == null || connectorUrl.isEmpty()) {
             throw new SignPathStepInvalidArgumentException("connectorUrl must be configured in Jenkins system configuration under 'Code Signing with SignPath'");
