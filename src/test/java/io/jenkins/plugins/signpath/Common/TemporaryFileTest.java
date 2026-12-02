@@ -1,10 +1,10 @@
 package io.jenkins.plugins.signpath.Common;
 
-
 import org.junit.Test;
-import org.junit.function.ThrowingRunnable;
 
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 import static org.junit.Assert.*;
 
@@ -13,29 +13,48 @@ public class TemporaryFileTest {
     @Test
     public void create_withName() throws IOException {
         // ACT
+        try (TemporaryFile temporaryFile = new TemporaryFile("file.txt")) {
+
+            // ASSERT
+            assertTrue(temporaryFile.getAbsolutePath().endsWith("file.txt"));
+            assertTrue(temporaryFile.getFile().isFile());
+        }
+    }
+
+    @Test
+    public void create_withSubfolder_usesOnlyTheFileName() throws IOException {
+        for (String path : new String[]{"subfolder/file.txt", "subfolder\\file.txt", "../file.txt"}) {
+            // ACT
+            try (TemporaryFile temporaryFile = new TemporaryFile(path)) {
+
+                // ASSERT
+                assertEquals(path, "file.txt", temporaryFile.getFile().getName());
+                assertFalse(path, temporaryFile.getAbsolutePath().contains("subfolder"));
+            }
+        }
+    }
+
+    @Test
+    public void create_withoutFileName_throws() {
+        for (String path : new String[]{"", "subfolder/", "..", "subfolder/.."}) {
+            // ACT
+            Throwable ex = assertThrows(path, IllegalArgumentException.class, () -> new TemporaryFile(path));
+
+            // ASSERT
+            assertEquals(String.format("The path '%s' does not end with a file name.", path), ex.getMessage());
+        }
+    }
+
+    @Test
+    public void close_deletesTheFileAndItsDirectory() throws IOException {
         TemporaryFile temporaryFile = new TemporaryFile("file.txt");
+        Path file = temporaryFile.getFile().toPath();
 
-        // ASSERT
-        assertTrue(temporaryFile.getAbsolutePath().endsWith("file.txt"));
-    }
-
-    @Test
-    public void create_withSubfolder() throws IOException {
         // ACT
-        TemporaryFile temporaryFile = new TemporaryFile("subfolder/file.txt");
+        temporaryFile.close();
 
         // ASSERT
-        assertFalse(temporaryFile.getAbsolutePath().contains("subfolder"));
-        assertTrue(temporaryFile.getAbsolutePath().endsWith("file.txt"));
-    }
-
-    @Test
-    public void navigateToParent_throws() {
-        // ACT
-        ThrowingRunnable act = () -> new TemporaryFile("../file.txt");
-
-        // ASSERT
-        Throwable ex = assertThrows(IllegalAccessError.class, act);
-        assertEquals(ex.getMessage(), "Navigating to parent is not allowed.");
+        assertFalse(Files.exists(file));
+        assertFalse(Files.exists(file.getParent()));
     }
 }
