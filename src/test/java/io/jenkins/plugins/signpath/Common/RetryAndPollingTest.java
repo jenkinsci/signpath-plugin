@@ -170,11 +170,7 @@ public class RetryAndPollingTest {
     public void pollUntil_returnsLastResultWhenTimeoutIsExceeded() {
         AtomicInteger calls = new AtomicInteger();
 
-        int result = RetryAndPolling.pollUntil(() -> {
-            // like a request (instant calls are repeated without a delay until the timeout is exceeded)
-            sleep(Duration.ofMillis(5));
-            return calls.incrementAndGet();
-        }, r -> false, Duration.ofMillis(100), Duration.ofMillis(500), r -> {
+        int result = RetryAndPolling.pollUntil(calls::incrementAndGet, r -> false, Duration.ofMillis(100), Duration.ofMillis(500), r -> {
         });
 
         assertEquals(calls.get(), result);
@@ -255,14 +251,6 @@ public class RetryAndPollingTest {
 
     private int requestCount() {
         return server.getAllServeEvents().size();
-    }
-
-    private static void sleep(Duration duration) {
-        try {
-            Thread.sleep(duration.toMillis());
-        } catch (InterruptedException e) {
-            throw new IllegalStateException(e);
-        }
     }
 
     private Response execute(Duration maxDuration) throws IOException {

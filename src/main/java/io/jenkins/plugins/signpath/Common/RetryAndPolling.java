@@ -26,6 +26,7 @@ public final class RetryAndPolling {
     private static final Duration INITIAL_RETRY_DELAY = Duration.ofSeconds(1);
     private static final double RETRY_DELAY_FACTOR = 3; // 1s, 3s, 9s, 27s
     private static final Duration MAX_RETRY_DELAY = Duration.ofSeconds(27);
+    private static final Duration MIN_TIME_FOR_RETRY = Duration.ofMillis(10);
 
     /// A poll that may throw a checked exception, which is passed on to the caller of `pollUntil`
     @FunctionalInterface
@@ -104,10 +105,16 @@ public final class RetryAndPolling {
     }
 
     /// Failsafe shortens the last delay to the remaining time, so the last attempt happens when `maxDuration` is reached.
-    /// It rejects a `maxDuration` that is not longer than the (first) delay: there is no time for a retry then.
-    private static void limitDuration(RetryPolicyBuilder<?> builder, int maxRetries, Duration firstDelay, Duration maxDuration) {
+    /// Its delays are whole milliseconds, so that attempt can start slightly too early; Failsafe would then retry without a delay
+    /// until `maxDuration` is reached. Stopping when less than `MIN_TIME_FOR_RETRY` remains prevents that.
+    /// Failsafe rejects a `maxDuration` that is not longer than the (first) delay: there is no time for a retry then.
+    private static <R> void limitDuration(RetryPolicyBuilder<R> builder, int maxRetries, Duration firstDelay, Duration maxDuration) {
         if (maxDuration.compareTo(firstDelay) > 0) {
-            builder.withMaxRetries(maxRetries).withMaxDuration(maxDuration);
+            long deadline = System.nanoTime() + maxDuration.toNanos();
+            builder
+                    .withMaxRetries(maxRetries)
+                    .withMaxDuration(maxDuration)
+                    .abortIf((result, exception) -> deadline - System.nanoTime() < MIN_TIME_FOR_RETRY.toNanos());
         } else {
             builder.withMaxRetries(0);
         }
