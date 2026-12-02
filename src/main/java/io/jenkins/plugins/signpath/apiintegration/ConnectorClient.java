@@ -3,14 +3,13 @@ package io.jenkins.plugins.signpath.apiintegration;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.jenkins.plugins.signpath.SubmitSigningRequestStepInput;
 import io.jenkins.plugins.signpath.apiintegration.dto.ConnectorLogEntry;
 import io.jenkins.plugins.signpath.apiintegration.dto.ConnectorSigningRequestStatusResponse;
 import io.jenkins.plugins.signpath.apiintegration.dto.ConnectorSigningRequestSubmitRequest;
 import io.jenkins.plugins.signpath.apiintegration.dto.ConnectorSubmitSigningRequestResponse;
 import io.jenkins.plugins.signpath.apiintegration.dto.ConnectorUserDefinedParameter;
 import io.jenkins.plugins.signpath.apiintegration.dto.SigningRequestStatus;
-import io.jenkins.plugins.signpath.apiintegration.model.ConnectorSigningRequestModel;
-import io.jenkins.plugins.signpath.apiintegration.model.SubmitSigningRequestResult;
 import io.jenkins.plugins.signpath.common.RetryAndPolling;
 import io.jenkins.plugins.signpath.common.TemporaryFile;
 import io.jenkins.plugins.signpath.exceptions.ConnectorException;
@@ -80,21 +79,23 @@ public class ConnectorClient {
     }
 
     /**
-     * Submits a signing request. The connector pulls the SHA-256 sidecar from the archived artifacts of the build and
-     * forwards the request to the SignPath Application.
+     * Submits a signing request. The connector pulls the SHA-256 sidecar from the archived artifacts of the build
+     * (identified by the job name, build number and the path of the sidecar) and forwards the request to the SignPath
+     * Application.
      *
      * @return the signing request ID and web link to the signing request
      * @throws ConnectorException if the connector rejects the request (e.g. misconfiguration) or cannot be reached
      */
-    public SubmitSigningRequestResult submitSigningRequest(ConnectorSigningRequestModel submitModel) throws ConnectorException {
+    public SubmitSigningRequestResult submitSigningRequest(SubmitSigningRequestStepInput input, String jobFullName, int buildNumber, String sha256ArtifactPath)
+            throws ConnectorException {
         String requestJson;
         try {
-            requestJson = objectMapper.writeValueAsString(createSubmitRequest(submitModel));
+            requestJson = objectMapper.writeValueAsString(createSubmitRequest(input, jobFullName, buildNumber, sha256ArtifactPath));
         } catch (IOException ex) {
             throw new ConnectorException(String.format("Creating the signing request failed: %s", ex.getMessage()), ex);
         }
 
-        Request request = createRequestBuilder(signingRequestsUrl(submitModel.getOrganizationId()))
+        Request request = createRequestBuilder(signingRequestsUrl(input.organizationId()))
                 .post(RequestBody.create(requestJson, JSON))
                 .build();
 
@@ -199,19 +200,19 @@ public class ConnectorClient {
         }
     }
 
-    private static ConnectorSigningRequestSubmitRequest createSubmitRequest(ConnectorSigningRequestModel submitModel) {
+    private static ConnectorSigningRequestSubmitRequest createSubmitRequest(SubmitSigningRequestStepInput input, String jobFullName, int buildNumber, String sha256ArtifactPath) {
         ConnectorSigningRequestSubmitRequest request = new ConnectorSigningRequestSubmitRequest();
-        request.setJobFullName(submitModel.getJobFullName());
-        request.setBuildNumber(submitModel.getBuildNumber());
-        request.setSha256ArtifactPath(submitModel.getSha256ArtifactPath());
-        request.setSignPathProjectSlug(submitModel.getProjectSlug());
-        request.setSignPathSigningPolicySlug(submitModel.getSigningPolicySlug());
-        request.setSignPathArtifactConfigurationSlug(emptyToNull(submitModel.getArtifactConfigurationSlug()));
-        request.setSigningRequestDescription(emptyToNull(submitModel.getDescription()));
-        request.setInputArtifactRetrievalUrl(emptyToNull(submitModel.getInputArtifactRetrievalUrl()));
-        Map<String, String> httpHeaders = submitModel.getInputArtifactRetrievalHttpHeaders();
+        request.setJobFullName(jobFullName);
+        request.setBuildNumber(buildNumber);
+        request.setSha256ArtifactPath(sha256ArtifactPath);
+        request.setSignPathProjectSlug(input.projectSlug());
+        request.setSignPathSigningPolicySlug(input.signingPolicySlug());
+        request.setSignPathArtifactConfigurationSlug(emptyToNull(input.artifactConfigurationSlug()));
+        request.setSigningRequestDescription(emptyToNull(input.description()));
+        request.setInputArtifactRetrievalUrl(emptyToNull(input.inputArtifactRetrievalUrl()));
+        Map<String, String> httpHeaders = input.inputArtifactRetrievalHttpHeaders();
         request.setInputArtifactRetrievalHttpHeaders(httpHeaders != null && !httpHeaders.isEmpty() ? httpHeaders : null);
-        request.setParameters(toParameterList(submitModel.getParameters()));
+        request.setParameters(toParameterList(input.parameters()));
         return request;
     }
 

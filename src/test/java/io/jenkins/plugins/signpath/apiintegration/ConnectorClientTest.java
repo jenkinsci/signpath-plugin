@@ -2,8 +2,7 @@ package io.jenkins.plugins.signpath.apiintegration;
 
 import com.github.tomakehurst.wiremock.junit.WireMockRule;
 import com.github.tomakehurst.wiremock.verification.LoggedRequest;
-import io.jenkins.plugins.signpath.apiintegration.model.ConnectorSigningRequestModel;
-import io.jenkins.plugins.signpath.apiintegration.model.SubmitSigningRequestResult;
+import io.jenkins.plugins.signpath.SubmitSigningRequestStepInput;
 import io.jenkins.plugins.signpath.common.TemporaryFile;
 import io.jenkins.plugins.signpath.exceptions.ConnectorException;
 import org.junit.Before;
@@ -20,6 +19,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -77,17 +77,14 @@ public class ConnectorClientTest {
         Files.write(artifact.toPath(), "artifact content".getBytes(StandardCharsets.UTF_8));
     }
 
-    private static ConnectorSigningRequestModel.ConnectorSigningRequestModelBuilder submitModel() {
-        return ConnectorSigningRequestModel.builder()
-                .organizationId(ORG_ID)
-                .jobFullName("TestFolder/MultibranchProject/main")
-                .buildNumber(42)
-                .sha256ArtifactPath("dist/artifact.zip.sha256")
-                .projectSlug("project-slug")
-                .signingPolicySlug("policy-slug")
-                .artifactConfigurationSlug("ac-slug")
-                .description("submitted from test")
-                .parameters(Collections.singletonMap("param1key", "param1value"));
+    private static SubmitSigningRequestStepInput submitInput(String inputArtifactRetrievalUrl, Map<String, String> inputArtifactRetrievalHttpHeaders) {
+        return new SubmitSigningRequestStepInput(ORG_ID, "credential-id", "project-slug", "ac-slug", "policy-slug",
+                "dist/artifact.zip", "submitted from test", null, Collections.singletonMap("param1key", "param1value"),
+                false, inputArtifactRetrievalUrl, inputArtifactRetrievalHttpHeaders);
+    }
+
+    private SubmitSigningRequestResult submit(SubmitSigningRequestStepInput input) throws ConnectorException {
+        return connectorClient.submitSigningRequest(input, "TestFolder/MultibranchProject/main", 42, "dist/artifact.zip.sha256");
     }
 
     private static String statusJson(String status, boolean isFinalStatus) {
@@ -108,10 +105,10 @@ public class ConnectorClientTest {
         server.stubFor(post(urlEqualTo(SIGNING_REQUESTS_PATH))
                 .willReturn(aResponse().withStatus(201).withBody(CONNECTOR_SUBMIT_JSON)));
 
-        SubmitSigningRequestResult result = connectorClient.submitSigningRequest(submitModel().build());
+        SubmitSigningRequestResult result = submit(submitInput(null, null));
 
-        assertEquals(SIGNING_REQUEST_ID, result.getSigningRequestId());
-        assertEquals(SIGNING_REQUEST_WEB_URL, result.getWebLink());
+        assertEquals(SIGNING_REQUEST_ID, result.signingRequestId());
+        assertEquals(SIGNING_REQUEST_WEB_URL, result.webLink());
         assertTrue(log(), log().contains("[CONNECTOR] Signing request submitted"));
 
         LoggedRequest request = singleRequest(server.findAll(postRequestedFor(urlEqualTo(SIGNING_REQUESTS_PATH))));
@@ -136,10 +133,7 @@ public class ConnectorClientTest {
         server.stubFor(post(urlEqualTo(SIGNING_REQUESTS_PATH))
                 .willReturn(aResponse().withStatus(201).withBody(CONNECTOR_SUBMIT_JSON)));
 
-        connectorClient.submitSigningRequest(submitModel()
-                .inputArtifactRetrievalUrl("https://example.com/artifact.zip")
-                .inputArtifactRetrievalHttpHeaders(Collections.singletonMap("Authorization", "Bearer xyz"))
-                .build());
+        submit(submitInput("https://example.com/artifact.zip", Collections.singletonMap("Authorization", "Bearer xyz")));
 
 
         String body = singleRequest(server.findAll(postRequestedFor(urlEqualTo(SIGNING_REQUESTS_PATH)))).getBodyAsString();
@@ -153,7 +147,7 @@ public class ConnectorClientTest {
                 .willReturn(aResponse().withStatus(400).withBody("{\"Error\":\"validation failed\"}")));
 
         ConnectorException exception = assertThrows(ConnectorException.class, () ->
-                connectorClient.submitSigningRequest(submitModel().build()));
+                submit(submitInput(null, null)));
 
         assertTrue(exception.getMessage(), exception.getMessage().contains("validation failed"));
     }
@@ -164,7 +158,7 @@ public class ConnectorClientTest {
                 .willReturn(aResponse().withStatus(201).withBody("{\"error\":\"no signing request created\"}")));
 
         ConnectorException exception = assertThrows(ConnectorException.class, () ->
-                connectorClient.submitSigningRequest(submitModel().build()));
+                submit(submitInput(null, null)));
 
         assertEquals("no signing request created", exception.getMessage());
     }
@@ -175,7 +169,7 @@ public class ConnectorClientTest {
                 .willReturn(aResponse().withStatus(201).withBody("<html>not the connector</html>")));
 
         ConnectorException exception = assertThrows(ConnectorException.class, () ->
-                connectorClient.submitSigningRequest(submitModel().build()));
+                submit(submitInput(null, null)));
 
         assertTrue(exception.getMessage(), exception.getMessage().startsWith("Reading the response of the SignPath Pipeline Connector failed"));
     }
