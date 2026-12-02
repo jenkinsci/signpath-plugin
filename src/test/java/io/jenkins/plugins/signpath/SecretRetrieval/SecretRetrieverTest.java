@@ -22,10 +22,12 @@ import java.util.ArrayList;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertThrows;
 
-public class CredentialBasedSecretRetrieverTest {
+public class SecretRetrieverTest {
+    private static final CredentialsScope[] SYSTEM_ONLY = {CredentialsScope.SYSTEM};
+
 
     private CredentialsStore credentialStore;
-    private CredentialBasedSecretRetriever sut;
+    private SecretRetriever sut;
 
     @Rule
     public JenkinsRule j = new JenkinsRule();
@@ -33,7 +35,7 @@ public class CredentialBasedSecretRetrieverTest {
     @Before
     public void setup() {
         Jenkins jenkins = Jenkins.getInstanceOrNull();
-        sut = new CredentialBasedSecretRetriever(jenkins);
+        sut = new SecretRetriever(jenkins);
         credentialStore = CredentialStoreUtils.getCredentialStore(jenkins);
     }
 
@@ -44,7 +46,7 @@ public class CredentialBasedSecretRetrieverTest {
         CredentialStoreUtils.addCredentials(credentialStore, CredentialsScope.SYSTEM, id, secret);
 
         // ACT
-        Secret result = sut.retrieveSecret(id);
+        Secret result = sut.retrieveSecret(id, SYSTEM_ONLY);
 
         // ASSERT
         assertEquals(secret, result.getPlainText());
@@ -75,7 +77,7 @@ public class CredentialBasedSecretRetrieverTest {
         credentialStore.addCredentials(domain, new StringCredentialsImpl(CredentialsScope.SYSTEM, id, Some.stringNonEmpty(), Secret.fromString(secret)));
 
         // ACT
-        Secret result = sut.retrieveSecret(id);
+        Secret result = sut.retrieveSecret(id, SYSTEM_ONLY);
 
         // ASSERT
         assertEquals(secret, result.getPlainText());
@@ -86,7 +88,7 @@ public class CredentialBasedSecretRetrieverTest {
         String nonExistingId = Some.stringNonEmpty();
 
         // ACT
-        ThrowingRunnable act = () -> sut.retrieveSecret(nonExistingId);
+        ThrowingRunnable act = () -> sut.retrieveSecret(nonExistingId, SYSTEM_ONLY);
 
         // ASSERT
         Throwable ex = assertThrows(SecretNotFoundException.class, act);
@@ -100,7 +102,7 @@ public class CredentialBasedSecretRetrieverTest {
         CredentialStoreUtils.addCredentials(credentialStore, CredentialsScope.GLOBAL, id, secret);
 
         // ACT
-        ThrowingRunnable act = () -> sut.retrieveSecret(id);
+        ThrowingRunnable act = () -> sut.retrieveSecret(id, SYSTEM_ONLY);
 
         // ASSERT
         Throwable ex = assertThrows(SecretNotFoundException.class, act);
@@ -128,7 +130,7 @@ public class CredentialBasedSecretRetrieverTest {
         CredentialStoreUtils.addCredentials(credentialStore, null, id, secret);
 
         // ACT
-        ThrowingRunnable act = () -> sut.retrieveSecret(id);
+        ThrowingRunnable act = () -> sut.retrieveSecret(id, SYSTEM_ONLY);
 
         // ASSERT
         Throwable ex = assertThrows(SecretNotFoundException.class, act);
@@ -143,7 +145,7 @@ public class CredentialBasedSecretRetrieverTest {
         credentialStore.addCredentials(domain, new UsernamePasswordCredentialsImpl(CredentialsScope.SYSTEM, id, Some.stringNonEmpty(), Some.stringNonEmpty(), secret));
 
         // ACT
-        ThrowingRunnable act = () -> sut.retrieveSecret(id);
+        ThrowingRunnable act = () -> sut.retrieveSecret(id, SYSTEM_ONLY);
 
         // ASSERT
         Throwable ex = assertThrows(SecretNotFoundException.class, act);

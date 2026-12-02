@@ -7,7 +7,6 @@ import hudson.FilePath;
 import hudson.Launcher;
 import hudson.model.Run;
 import hudson.model.TaskListener;
-import io.jenkins.plugins.signpath.ApiIntegration.ApiConfiguration;
 import io.jenkins.plugins.signpath.Exceptions.SignPathStepInvalidArgumentException;
 import lombok.Getter;
 import org.jenkinsci.plugins.workflow.steps.StepContext;
@@ -16,7 +15,6 @@ import org.jenkinsci.plugins.workflow.steps.StepExecution;
 import org.kohsuke.stapler.DataBoundConstructor;
 import org.kohsuke.stapler.DataBoundSetter;
 
-import java.io.IOException;
 import java.util.Map;
 import java.util.Set;
 
@@ -58,7 +56,7 @@ public class SubmitSigningRequestStep extends SignPathStepBase {
     }
 
     @Override
-    public StepExecution start(StepContext context) throws IOException, InterruptedException, SignPathStepInvalidArgumentException {
+    public StepExecution start(StepContext context) throws SignPathStepInvalidArgumentException {
         if (getOutputArtifactPath() != null && !getOutputArtifactPath().isEmpty() && !getWaitForCompletion()) {
             throw new SignPathStepInvalidArgumentException("outputArtifactPath can only be set if waitForCompletion is true");
         }
@@ -82,15 +80,7 @@ public class SubmitSigningRequestStep extends SignPathStepBase {
                 getInputArtifactRetrievalUrl(),
                 getInputArtifactRetrievalHttpHeaders());
 
-        ApiConfiguration apiConfiguration = getAndValidateApiConfiguration();
-        SignPathContainer container = SignPathContainer.build(context, apiConfiguration);
-
-        return new SubmitSigningRequestStepExecution(input,
-                container.getSecretRetriever(),
-                container.getArtifactFileManager(),
-                container.getConnectorClientFactory(),
-                container.getTaskListener(),
-                container.getStepContext());
+        return new SubmitSigningRequestStepExecution(input, getAndValidateApiConfiguration(), context);
     }
 
     @Override

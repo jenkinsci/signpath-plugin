@@ -1,36 +1,51 @@
 package io.jenkins.plugins.signpath.Artifacts;
 
+import hudson.FilePath;
+import hudson.Launcher;
+import hudson.Util;
+import hudson.model.FingerprintMap;
+import hudson.model.Run;
+import hudson.model.TaskListener;
 import io.jenkins.plugins.signpath.Common.TemporaryFile;
-import io.jenkins.plugins.signpath.Exceptions.ArtifactNotFoundException;
-import jenkins.model.ArtifactManager;
+import jenkins.util.BuildListenerAdapter;
 
 import java.io.IOException;
-import java.security.NoSuchAlgorithmException;
+import java.util.Map;
 
 /**
- * A wrapper around the
- *
- * @see ArtifactManager from Jenkins that helps with retrieving files instead of streams
+ * Archives files as artifacts of a build
  */
-public interface ArtifactFileManager {
-    /**
-     * Retrieves the given artifact from the Jenkins Master-Node
-     *
-     * @param artifactPath the artifact path in the "Jenkins-Format" i.e. abc/def/new.exe
-     * @return the temporary file containing the artifact content
-     * @throws IOException               occurs if something went wrong with creating the temporary fiel
-     * @throws ArtifactNotFoundException occurs if there was no artifact found at the given path
-     */
-    TemporaryFile retrieveArtifact(String artifactPath) throws IOException, ArtifactNotFoundException;
+public class ArtifactFileManager {
+    private final FingerprintMap fingerprintMap;
+    private final Run<?, ?> run;
+    private final Launcher launcher;
+    private final TaskListener listener;
+
+    public ArtifactFileManager(FingerprintMap fingerprintMap, Run<?, ?> run, Launcher launcher, TaskListener listener) {
+        this.fingerprintMap = fingerprintMap;
+        this.run = run;
+        this.launcher = launcher;
+        this.listener = listener;
+    }
 
     /**
-     * Stores the given artifact from the temporary file on the Jenkins Master-Node
+     * Archives the file as an artifact of the build and creates its fingerprint
      *
-     * @param artifact           the artifact to store on Jenkins
-     * @param targetArtifactPath the target path of the artifact
-     * @throws IOException          occurs if something goes wrong with storing the artifact on Jenkins
-     * @throws InterruptedException occurs if something goes wrong with storing the artifact on Jenkins
-     * @throws NoSuchAlgorithmException occurs if something goes wrong with storing the artifact on Jenkins
+     * @param artifact           the file to archive
+     * @param targetArtifactPath the artifact path in the "Jenkins-Format" i.e. abc/def/new.exe
      */
-    void storeArtifact(TemporaryFile artifact, String targetArtifactPath) throws IOException, InterruptedException, NoSuchAlgorithmException;
+    public void storeArtifact(TemporaryFile artifact, String targetArtifactPath) throws IOException, InterruptedException {
+        if (targetArtifactPath.contains("..")) {
+            throw new IllegalArgumentException("targetArtifactPath cannot be in parent directory.");
+        }
+
+        String normalizedArtifactPath = targetArtifactPath.replace('\\', '/').replaceAll("^/+|/+$", "");
+        run.pickArtifactManager().archive(
+                new FilePath(artifact.getFile().getParentFile()),
+                launcher,
+                BuildListenerAdapter.wrap(listener),
+                Map.of(normalizedArtifactPath, artifact.getFile().getName()));
+
+        fingerprintMap.getOrCreate(run, TemporaryFile.getFileName(normalizedArtifactPath), Util.getDigestOf(artifact.getFile()));
+    }
 }

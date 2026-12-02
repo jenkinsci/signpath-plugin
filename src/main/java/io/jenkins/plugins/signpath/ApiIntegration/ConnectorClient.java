@@ -37,7 +37,7 @@ import java.util.UUID;
  * The connector pulls the artifact and the pipeline/origin data from Jenkins itself and forwards the request to the
  * SignPath Application. Authentication is the SignPath API token only (Bearer).
  */
-public class ConnectorClient implements IConnectorClient {
+public class ConnectorClient {
 
     /// The build system segment of the connector routes, e.g. `POST {connectorUrl}/Jenkins/{endpointSlug}/{organizationId}/SigningRequests`
     private static final String BUILD_SYSTEM_TYPE = "Jenkins";
@@ -79,7 +79,13 @@ public class ConnectorClient implements IConnectorClient {
         logger.println("User agent: " + userAgent);
     }
 
-    @Override
+    /**
+     * Submits a signing request. The connector pulls the SHA-256 sidecar from the archived artifacts of the build and
+     * forwards the request to the SignPath Application.
+     *
+     * @return the signing request ID and web link to the signing request
+     * @throws ConnectorException if the connector rejects the request (e.g. misconfiguration) or cannot be reached
+     */
     public SubmitSigningRequestResult submitSigningRequest(ConnectorSigningRequestModel submitModel) throws ConnectorException {
         String requestJson;
         try {
@@ -107,7 +113,7 @@ public class ConnectorClient implements IConnectorClient {
         return new SubmitSigningRequestResult(UUID.fromString(signingRequestId), response.getSigningRequestUrl());
     }
 
-    @Override
+    /// Uploads the unsigned artifact of a submitted signing request
     public void uploadUnsignedArtifact(UUID organizationId, UUID signingRequestId, File artifact) throws ConnectorException {
         if (!artifact.isFile()) {
             throw new ConnectorException(String.format("Artifact file '%s' does not exist", artifact.getAbsolutePath()));
@@ -127,7 +133,11 @@ public class ConnectorClient implements IConnectorClient {
         logger.println("The unsigned artifact has been successfully uploaded");
     }
 
-    @Override
+    /**
+     * Polls the status until it is final.
+     *
+     * @throws ConnectorException if the signing request is not completed (e.g. denied), the timeout expired or the request fails
+     */
     public void waitForFinalSigningRequestStatus(UUID organizationId, UUID signingRequestId) throws ConnectorException {
         logger.println("Checking the signing request status...");
         ConnectorSigningRequestStatusResponse statusResponse = RetryAndPolling.pollUntil(
@@ -150,7 +160,7 @@ public class ConnectorClient implements IConnectorClient {
         logger.println("The signing request is completed");
     }
 
-    @Override
+    /// Downloads the signed artifact of a completed signing request into a temporary file
     public TemporaryFile downloadSignedArtifact(UUID organizationId, UUID signingRequestId) throws IOException, ConnectorException {
         Request request = createRequestBuilder(signingRequestUrl(organizationId, signingRequestId) + "/SignedArtifact")
                 .get()
@@ -166,7 +176,7 @@ public class ConnectorClient implements IConnectorClient {
         }
     }
 
-    @Override
+    /// Aborts all running requests, e.g. when the build is aborted
     public void cancel() {
         httpClient.dispatcher().cancelAll();
     }

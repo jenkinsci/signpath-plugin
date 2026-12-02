@@ -4,14 +4,8 @@ import com.cloudbees.plugins.credentials.CredentialsScope;
 import com.cloudbees.plugins.credentials.CredentialsStore;
 import com.github.tomakehurst.wiremock.junit.WireMockRule;
 import hudson.FilePath;
-import hudson.Launcher;
-import hudson.model.FingerprintMap;
 import hudson.model.Result;
-import hudson.model.TaskListener;
 import hudson.model.queue.QueueTaskFuture;
-import io.jenkins.plugins.signpath.Artifacts.DefaultArtifactFileManager;
-import io.jenkins.plugins.signpath.Common.TemporaryFile;
-import io.jenkins.plugins.signpath.Exceptions.ArtifactNotFoundException;
 import io.jenkins.plugins.signpath.TestUtils.*;
 import org.jenkinsci.plugins.workflow.job.WorkflowJob;
 import org.jenkinsci.plugins.workflow.job.WorkflowRun;
@@ -233,14 +227,9 @@ public class SubmitSigningRequestStepEndToEndTest {
         // ASSERT
         assertSuccess(run);
 
-        Launcher launcher = j.createLocalLauncher();
-        TaskListener listener = j.createTaskListener();
-        FingerprintMap fingerprintMap = j.jenkins.getFingerprintMap();
-        DefaultArtifactFileManager artifactFileManager = new DefaultArtifactFileManager(fingerprintMap, run, launcher, listener);
-
         // The .sha256 sidecar MUST be archived on Jenkins and contain the base64-encoded SHA-256 of the artifact
-        TemporaryFile hashFile = artifactFileManager.retrieveArtifact(SHA256_ARTIFACT_PATH);
-        byte[] hashFileContent = TemporaryFileUtil.getContentAndDispose(hashFile);
+        byte[] hashFileContent = ArtifactUtil.readArtifact(run, SHA256_ARTIFACT_PATH);
+        assertNotNull(hashFileContent);
         String sha256Base64 = new String(hashFileContent, StandardCharsets.UTF_8);
         byte[] decodedHash = Base64.getDecoder().decode(sha256Base64);
         assertEquals(32, decodedHash.length);
@@ -569,30 +558,13 @@ public class SubmitSigningRequestStepEndToEndTest {
     }
 
     private void assertArtifactArchived(WorkflowRun run, String artifactPath) throws IOException {
-        DefaultArtifactFileManager artifactFileManager = newArtifactFileManager(run);
-        try {
-            TemporaryFile file = artifactFileManager.retrieveArtifact(artifactPath);
-            TemporaryFileUtil.getContentAndDispose(file);
-        } catch (ArtifactNotFoundException ex) {
-            fail("Expected artifact '" + artifactPath + "' to be archived on Jenkins, but it was not found.");
-        }
+        assertNotNull("Expected artifact '" + artifactPath + "' to be archived on Jenkins, but it was not found.",
+                ArtifactUtil.readArtifact(run, artifactPath));
     }
 
     private void assertArtifactNotArchived(WorkflowRun run, String artifactPath) throws IOException {
-        DefaultArtifactFileManager artifactFileManager = newArtifactFileManager(run);
-        try {
-            artifactFileManager.retrieveArtifact(artifactPath);
-            fail("Expected artifact '" + artifactPath + "' NOT to be archived on Jenkins, but it was found.");
-        } catch (ArtifactNotFoundException expected) {
-            // correct behavior
-        }
-    }
-
-    private DefaultArtifactFileManager newArtifactFileManager(WorkflowRun run) throws IOException {
-        Launcher launcher = j.createLocalLauncher();
-        TaskListener listener = j.createTaskListener();
-        FingerprintMap fingerprintMap = j.jenkins.getFingerprintMap();
-        return new DefaultArtifactFileManager(fingerprintMap, run, launcher, listener);
+        assertNull("Expected artifact '" + artifactPath + "' NOT to be archived on Jenkins, but it was found.",
+                ArtifactUtil.readArtifact(run, artifactPath));
     }
 
     private String getMockUrl() {

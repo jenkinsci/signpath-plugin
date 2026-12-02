@@ -1,11 +1,11 @@
 package io.jenkins.plugins.signpath.Exceptions;
 
-import io.jenkins.plugins.signpath.ApiIntegration.IConnectorClient;
+import io.jenkins.plugins.signpath.ApiIntegration.ConnectorClient;
 
 /**
  * Occurs when the
  *
- * @see IConnectorClient
+ * @see ConnectorClient
  * failed to call the SignPath Pipeline Connector
  */
 public class ConnectorException extends Exception {

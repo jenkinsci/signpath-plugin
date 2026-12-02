@@ -3,12 +3,11 @@ package io.jenkins.plugins.signpath;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import hudson.FilePath;
 import hudson.model.TaskListener;
-import io.jenkins.plugins.signpath.ApiIntegration.IConnectorClient;
-import io.jenkins.plugins.signpath.ApiIntegration.IConnectorClientFactory;
+import io.jenkins.plugins.signpath.ApiIntegration.ApiConfiguration;
+import io.jenkins.plugins.signpath.ApiIntegration.ConnectorClient;
 import io.jenkins.plugins.signpath.Exceptions.ConnectorException;
 import io.jenkins.plugins.signpath.Exceptions.SecretNotFoundException;
 import io.jenkins.plugins.signpath.Exceptions.SignPathStepFailedException;
-import io.jenkins.plugins.signpath.SecretRetrieval.SecretRetriever;
 import org.jenkinsci.plugins.workflow.steps.StepContext;
 
 import java.io.IOException;
@@ -24,28 +23,20 @@ import java.io.PrintStream;
 public class GetSignedArtifactStepExecution extends SignPathStepExecution<Void> {
     private transient final GetSignedArtifactStepInput input;
 
-    protected GetSignedArtifactStepExecution(GetSignedArtifactStepInput input,
-                                             SecretRetriever secretRetriever,
-                                             IConnectorClientFactory connectorClientFactory,
-                                             TaskListener taskListener,
-                                             StepContext stepContext) {
-        super(secretRetriever, connectorClientFactory, taskListener, stepContext);
+    protected GetSignedArtifactStepExecution(GetSignedArtifactStepInput input, ApiConfiguration apiConfiguration, StepContext stepContext) {
+        super(apiConfiguration, stepContext);
         this.input = input;
     }
 
     @Override
-    protected Void run() throws SignPathStepFailedException {
-        PrintStream logger = taskListener.getLogger();
+    protected Void run() throws IOException, InterruptedException, SignPathStepFailedException {
+        PrintStream logger = getRequired(TaskListener.class).getLogger();
 
         logger.printf("Downloading signed artifact for organization: %s and signingRequest: %s%n", input.getOrganizationId(), input.getSigningRequestId());
 
         try {
-            FilePath workspace = getContext().get(FilePath.class);
-            if (workspace == null) {
-                throw new IOException("Could not obtain workspace from step context.");
-            }
-
-            IConnectorClient connectorClient = createConnectorClient(input.getApiTokenCredentialId());
+            FilePath workspace = getRequired(FilePath.class);
+            ConnectorClient connectorClient = createConnectorClient(input.getApiTokenCredentialId(), logger);
             connectorClient.waitForFinalSigningRequestStatus(input.getOrganizationId(), input.getSigningRequestId());
             downloadSignedArtifact(connectorClient, input.getOrganizationId(), input.getSigningRequestId(), workspace, input.getOutputArtifactPath());
             logger.println("Downloading signed artifact succeeded");
