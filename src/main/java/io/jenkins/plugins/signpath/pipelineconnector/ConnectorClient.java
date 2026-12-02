@@ -1,15 +1,15 @@
-package io.jenkins.plugins.signpath.apiintegration;
+package io.jenkins.plugins.signpath.pipelineconnector;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.jenkins.plugins.signpath.SubmitSigningRequestStepInput;
-import io.jenkins.plugins.signpath.apiintegration.dto.ConnectorLogEntry;
-import io.jenkins.plugins.signpath.apiintegration.dto.ConnectorSigningRequestStatusResponse;
-import io.jenkins.plugins.signpath.apiintegration.dto.ConnectorSigningRequestSubmitRequest;
-import io.jenkins.plugins.signpath.apiintegration.dto.ConnectorSubmitSigningRequestResponse;
-import io.jenkins.plugins.signpath.apiintegration.dto.ConnectorUserDefinedParameter;
-import io.jenkins.plugins.signpath.apiintegration.dto.SigningRequestStatus;
+import io.jenkins.plugins.signpath.pipelineconnector.dto.ConnectorLogEntry;
+import io.jenkins.plugins.signpath.pipelineconnector.dto.ConnectorSigningRequestStatusResponse;
+import io.jenkins.plugins.signpath.pipelineconnector.dto.ConnectorSigningRequestSubmitRequest;
+import io.jenkins.plugins.signpath.pipelineconnector.dto.ConnectorSubmitSigningRequestResponse;
+import io.jenkins.plugins.signpath.pipelineconnector.dto.ConnectorUserDefinedParameter;
+import io.jenkins.plugins.signpath.pipelineconnector.dto.SigningRequestStatus;
 import io.jenkins.plugins.signpath.common.RetryAndPolling;
 import io.jenkins.plugins.signpath.common.TemporaryFile;
 import io.jenkins.plugins.signpath.exceptions.ConnectorException;

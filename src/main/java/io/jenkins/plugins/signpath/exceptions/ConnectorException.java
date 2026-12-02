@@ -1,7 +1,7 @@
 package io.jenkins.plugins.signpath.exceptions;
 
 import hudson.AbortException;
-import io.jenkins.plugins.signpath.apiintegration.ConnectorClient;
+import io.jenkins.plugins.signpath.pipelineconnector.ConnectorClient;
 
 /**
  * Occurs when the

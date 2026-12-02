@@ -1,4 +1,4 @@
-package io.jenkins.plugins.signpath.apiintegration;
+package io.jenkins.plugins.signpath.pipelineconnector;
 
 import java.util.UUID;
 

@@ -1,4 +1,4 @@
-package io.jenkins.plugins.signpath.apiintegration.dto;
+package io.jenkins.plugins.signpath.pipelineconnector.dto;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AllArgsConstructor;

@@ -3,8 +3,8 @@ package io.jenkins.plugins.signpath;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import hudson.FilePath;
 import hudson.model.TaskListener;
-import io.jenkins.plugins.signpath.apiintegration.ApiConfiguration;
-import io.jenkins.plugins.signpath.apiintegration.ConnectorClient;
+import io.jenkins.plugins.signpath.pipelineconnector.ApiConfiguration;
+import io.jenkins.plugins.signpath.pipelineconnector.ConnectorClient;
 import org.jenkinsci.plugins.workflow.steps.StepContext;
 
 import java.io.IOException;

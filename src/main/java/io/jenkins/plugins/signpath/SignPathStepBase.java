@@ -1,7 +1,7 @@
 package io.jenkins.plugins.signpath;
 
 import hudson.AbortException;
-import io.jenkins.plugins.signpath.apiintegration.ApiConfiguration;
+import io.jenkins.plugins.signpath.pipelineconnector.ApiConfiguration;
 import lombok.Getter;
 import org.jenkinsci.plugins.workflow.steps.Step;
 import org.kohsuke.stapler.DataBoundSetter;
@@ -13,7 +13,7 @@ import java.util.UUID;
  * A common base class for all SignPath API / Facade related Jenkins Steps
  * It encapsulates all required configuration related parameters
  * and helps share and re-use them across multiple steps
- * @see io.jenkins.plugins.signpath.apiintegration.ApiConfiguration
+ * @see io.jenkins.plugins.signpath.pipelineconnector.ApiConfiguration
  */
 @Getter
 public abstract class SignPathStepBase extends Step {

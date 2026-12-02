@@ -1,4 +1,4 @@
-package io.jenkins.plugins.signpath.apiintegration;
+package io.jenkins.plugins.signpath.pipelineconnector;
 
 import lombok.AllArgsConstructor;
 import lombok.Getter;

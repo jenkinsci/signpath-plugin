@@ -1,4 +1,4 @@
-package io.jenkins.plugins.signpath.apiintegration;
+package io.jenkins.plugins.signpath.pipelineconnector;
 
 import com.github.tomakehurst.wiremock.junit.WireMockRule;
 import com.github.tomakehurst.wiremock.verification.LoggedRequest;
