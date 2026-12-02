@@ -16,5 +16,4 @@ public class ApiConfiguration {
     private final int serviceUnavailableTimeoutInSeconds;
     private final int uploadAndDownloadRequestTimeoutInSeconds;
     private final int waitForCompletionTimeoutInSeconds;
-    private final int waitBetweenReadinessChecksInSeconds;
 }

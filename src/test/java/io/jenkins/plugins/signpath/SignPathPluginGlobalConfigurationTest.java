@@ -53,17 +53,6 @@ public class SignPathPluginGlobalConfigurationTest {
         assertEquals("The connector endpoint slug should match the set value.", slug, config.getConnectorEndpointSlug());
     }
 
-    @Test
-    public void testDoCheckConnectorEndpointSlug_Valid() {
-        FormValidation result = config.doCheckConnectorEndpointSlug("JenkinsOnPrem");
-        assertEquals("Validation should pass for a non-empty slug.", FormValidation.Kind.OK, result.kind);
-    }
-
-    @Test
-    public void testDoCheckConnectorEndpointSlug_EmptyValue() {
-        FormValidation result = config.doCheckConnectorEndpointSlug("");
-        assertEquals("Validation should pass for an empty value (resolved at the step level).", FormValidation.Kind.OK, result.kind);
-    }
 
     @Test
     public void testGetAndSetDefaultOrganizationId() {

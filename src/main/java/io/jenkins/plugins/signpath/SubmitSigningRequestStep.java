@@ -1,6 +1,5 @@
 package io.jenkins.plugins.signpath;
 
-import com.google.common.collect.ImmutableSet;
 import edu.umd.cs.findbugs.annotations.NonNull;
 import hudson.EnvVars;
 import hudson.Extension;
@@ -104,7 +103,7 @@ public class SubmitSigningRequestStep extends SignPathStepBase {
 
         @Override
         public Set<? extends Class<?>> getRequiredContext() {
-            return ImmutableSet.of(FilePath.class, Run.class, Launcher.class, TaskListener.class, EnvVars.class);
+            return Set.of(FilePath.class, Run.class, Launcher.class, TaskListener.class, EnvVars.class);
         }
 
         @Override
@@ -119,11 +118,8 @@ public class SubmitSigningRequestStep extends SignPathStepBase {
         }
     }
 
-    public String getOrganizationIdWithGlobal() throws SignPathStepInvalidArgumentException {
-        return getWithGlobalConfig(
-            organizationId,
-            SignPathPluginGlobalConfiguration::getOrganizationId,
-            "organizationId", true);
+    public String getOrganizationIdWithGlobal() {
+        return stepOrGlobal(organizationId, SignPathPluginGlobalConfiguration.get().getOrganizationId());
     }
 
     public boolean getWaitForCompletion() {

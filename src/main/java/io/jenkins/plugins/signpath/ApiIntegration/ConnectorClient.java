@@ -42,6 +42,7 @@ public class ConnectorClient implements IConnectorClient {
     /// The build system segment of the connector routes, e.g. `POST {connectorUrl}/Jenkins/{endpointSlug}/{organizationId}/SigningRequests`
     private static final String BUILD_SYSTEM_TYPE = "Jenkins";
     private static final MediaType JSON = MediaType.get("application/json; charset=utf-8");
+    private static final Duration WAIT_BETWEEN_STATUS_CHECKS = Duration.ofSeconds(5);
     private static final MediaType OCTET_STREAM = MediaType.get("application/octet-stream");
     private static final ObjectMapper objectMapper = new ObjectMapper()
             .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false)
@@ -56,7 +57,6 @@ public class ConnectorClient implements IConnectorClient {
     private final OkHttpClient httpClient;
     private final Duration serviceUnavailableTimeout;
     private final Duration waitForCompletionTimeout;
-    private final Duration waitBetweenStatusChecks;
 
     public ConnectorClient(ApiConfiguration apiConfiguration, String apiToken, String userAgent, PrintStream logger) {
         String connectorUrl = apiConfiguration.getConnectorUrl().toString();
@@ -67,7 +67,6 @@ public class ConnectorClient implements IConnectorClient {
         this.logger = logger;
         this.serviceUnavailableTimeout = Duration.ofSeconds(apiConfiguration.getServiceUnavailableTimeoutInSeconds());
         this.waitForCompletionTimeout = Duration.ofSeconds(apiConfiguration.getWaitForCompletionTimeoutInSeconds());
-        this.waitBetweenStatusChecks = Duration.ofSeconds(apiConfiguration.getWaitBetweenReadinessChecksInSeconds());
 
         Duration requestTimeout = Duration.ofSeconds(apiConfiguration.getUploadAndDownloadRequestTimeoutInSeconds());
         this.httpClient = new OkHttpClient.Builder()
@@ -134,9 +133,9 @@ public class ConnectorClient implements IConnectorClient {
         ConnectorSigningRequestStatusResponse statusResponse = RetryAndPolling.pollUntil(
                 () -> getSigningRequestStatus(organizationId, signingRequestId),
                 ConnectorSigningRequestStatusResponse::isFinalStatus,
-                waitBetweenStatusChecks,
+                WAIT_BETWEEN_STATUS_CHECKS,
                 waitForCompletionTimeout,
-                status -> logger.println(String.format("Waiting for %d seconds before checking the signing request status again", waitBetweenStatusChecks.toSeconds()))
+                status -> logger.println(String.format("Waiting for %d seconds before checking the signing request status again", WAIT_BETWEEN_STATUS_CHECKS.toSeconds()))
         );
 
         logger.println(statusResponse.isFinalStatus()
@@ -239,19 +238,13 @@ public class ConnectorClient implements IConnectorClient {
             return "The connector did not return a signing request status";
         }
 
-        switch (status) {
-            case Denied:
-                return "Signing request was denied";
-            case Canceled:
-                return "Signing request was canceled";
-            case Failed:
-                return "Signing request failed";
-            case InProgress:
-            case WaitingForApproval:
-                return "Timeout expired while waiting for signing request to complete";
-            default:
-                return String.format("Terminating because of unexpected signing request status: %s", status);
-        }
+        return switch (status) {
+            case Denied -> "Signing request was denied";
+            case Canceled -> "Signing request was canceled";
+            case Failed -> "Signing request failed";
+            case InProgress, WaitingForApproval -> "Timeout expired while waiting for signing request to complete";
+            default -> String.format("Terminating because of unexpected signing request status: %s", status);
+        };
     }
 
     private String signingRequestsUrl(UUID organizationId) {

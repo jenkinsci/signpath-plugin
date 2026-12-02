@@ -73,13 +73,13 @@ public class Some {
         int serviceUnavailableTimeoutInSeconds = 1;
         int uploadAndDownloadRequestTimeoutInSeconds = 2;
         int waitForCompletionTimeoutInSeconds = 3;
-        int waitBetweenReadinessChecksInSeconds = 5;
+
         return new ApiConfiguration(
                 new URL(Some.url()),
                 Some.stringNonEmpty(),
                 serviceUnavailableTimeoutInSeconds,
                 uploadAndDownloadRequestTimeoutInSeconds,
-                waitForCompletionTimeoutInSeconds,
-                waitBetweenReadinessChecksInSeconds);
+                waitForCompletionTimeoutInSeconds);
+
     }
 }

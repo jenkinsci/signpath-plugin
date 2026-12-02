@@ -70,7 +70,7 @@ public class ConnectorClientTest {
     public void setUp() throws IOException {
         // the connector URL without a trailing slash, as configured by most users
         ApiConfiguration apiConfiguration = new ApiConfiguration(
-                new URL("http://localhost:" + server.port()), ENDPOINT_SLUG, 600, 300, 600, 1);
+                new URL("http://localhost:" + server.port()), ENDPOINT_SLUG, 600, 300, 600);
         connectorClient = new ConnectorClient(apiConfiguration, API_TOKEN, "test-agent", new PrintStream(log, true, StandardCharsets.UTF_8));
 
         artifact = temporaryFolder.newFile("artifact.bin");
