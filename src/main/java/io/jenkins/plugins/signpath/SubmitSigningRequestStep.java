@@ -1,7 +1,6 @@
 package io.jenkins.plugins.signpath;
 
 import edu.umd.cs.findbugs.annotations.NonNull;
-import hudson.EnvVars;
 import hudson.Extension;
 import hudson.FilePath;
 import hudson.Launcher;
@@ -52,7 +51,6 @@ public class SubmitSigningRequestStep extends SignPathStepBase {
 
     @DataBoundConstructor
     public SubmitSigningRequestStep() {
-        super();
     }
 
     @Override
@@ -83,17 +81,12 @@ public class SubmitSigningRequestStep extends SignPathStepBase {
         return new SubmitSigningRequestStepExecution(input, getAndValidateApiConfiguration(), context);
     }
 
-    @Override
-    public DescriptorImpl getDescriptor() {
-        return (DescriptorImpl) super.getDescriptor();
-    }
-
     @Extension
     public static class DescriptorImpl extends StepDescriptor {
 
         @Override
         public Set<? extends Class<?>> getRequiredContext() {
-            return Set.of(FilePath.class, Run.class, Launcher.class, TaskListener.class, EnvVars.class);
+            return Set.of(FilePath.class, Run.class, Launcher.class, TaskListener.class);
         }
 
         @Override
