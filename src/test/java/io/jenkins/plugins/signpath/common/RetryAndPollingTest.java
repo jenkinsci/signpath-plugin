@@ -129,6 +129,20 @@ public class RetryAndPollingTest {
         assertTrue("requests: " + requestCount(), requestCount() <= 1);
     }
 
+    @Test
+    public void executeWithRetries_throwsWhenInterruptedAfterTransientResponse() {
+        server.stubFor(get(urlEqualTo("/")).willReturn(aResponse().withStatus(503)));
+
+        // the interrupt is noticed after the attempt, when deciding about the next one
+        Thread.currentThread().interrupt();
+        try {
+            assertThrows(InterruptedIOException.class, () -> execute(MAX_DURATION));
+        } finally {
+            Thread.interrupted();
+        }
+        assertTrue("requests: " + requestCount(), requestCount() <= 1);
+    }
+
     @Test(timeout = 5000)
     public void executeWithRetries_stopsWaitingWhenInterrupted() throws Exception {
         server.stubFor(get(urlEqualTo("/")).willReturn(aResponse().withStatus(503)));
@@ -213,6 +227,21 @@ public class RetryAndPollingTest {
                 }));
 
         assertEquals("checked", exception.getMessage());
+    }
+
+    @Test
+    public void pollUntil_throwsWhenInterruptedAfterPoll() {
+        AtomicInteger calls = new AtomicInteger();
+
+        // the interrupt is noticed after the poll, when deciding about the next one
+        Thread.currentThread().interrupt();
+        try {
+            assertThrows(CancellationException.class, () -> RetryAndPolling.pollUntil(calls::incrementAndGet, r -> false, Duration.ofSeconds(30), Duration.ofSeconds(60), r -> {
+            }));
+        } finally {
+            Thread.interrupted();
+        }
+        assertEquals(1, calls.get());
     }
 
     @Test(timeout = 5000)

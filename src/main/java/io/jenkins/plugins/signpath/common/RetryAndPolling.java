@@ -67,11 +67,20 @@ public final class RetryAndPolling {
                 })
                 .build();
 
+        Response response;
         try {
-            return Failsafe.with(retryPolicy).get(() -> httpClient.newCall(request).execute());
+            response = Failsafe.with(retryPolicy).get(() -> httpClient.newCall(request).execute());
         } catch (FailsafeException e) {
             throw unwrap(e);
         }
+
+        // an interrupt between an attempt and the decision about the next one stops the retries without an exception
+        if (Thread.currentThread().isInterrupted() && TRANSIENT_STATUS_CODES.contains(response.code())) {
+            response.close();
+            throw new InterruptedIOException("Interrupted while waiting for the next attempt");
+        }
+
+        return response;
     }
 
     /// Calls `poll` until `isDone` is true for its result or the `timeout` is exceeded; `onWaiting` is called for every other result.
@@ -93,8 +102,9 @@ public final class RetryAndPolling {
                 .onFailedAttempt(event -> onWaiting.accept(event.getLastResult()))
                 .build();
 
+        T result;
         try {
-            return Failsafe.with(retryPolicy).get(poll::get);
+            result = Failsafe.with(retryPolicy).get(poll::get);
         } catch (FailsafeException e) {
             // Failsafe wraps checked exceptions: the InterruptedException of the delay or the exception of the poll
             if (e.getCause() instanceof InterruptedException) {
@@ -102,6 +112,13 @@ public final class RetryAndPolling {
             }
             throw (E) e.getCause();
         }
+
+        // an interrupt between a poll and the decision about the next one stops the polling without an exception
+        if (Thread.currentThread().isInterrupted() && !isDone.test(result)) {
+            throw cancellation(null);
+        }
+
+        return result;
     }
 
     /// Failsafe shortens the last delay to the remaining time, so the last attempt happens when `maxDuration` is reached.
