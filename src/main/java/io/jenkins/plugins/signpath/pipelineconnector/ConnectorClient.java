@@ -1,9 +1,11 @@
 package io.jenkins.plugins.signpath.pipelineconnector;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.jenkins.plugins.signpath.SubmitSigningRequestStepInput;
+import io.jenkins.plugins.signpath.pipelineconnector.dto.ConnectorErrorResponse;
 import io.jenkins.plugins.signpath.pipelineconnector.dto.ConnectorLogEntry;
 import io.jenkins.plugins.signpath.pipelineconnector.dto.ConnectorSigningRequestStatusResponse;
 import io.jenkins.plugins.signpath.pipelineconnector.dto.ConnectorSigningRequestSubmitRequest;
@@ -30,6 +32,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 /**
  * HTTP client for the Jenkins routes of the SignPath Pipeline Connector (not the SignPath Application API).
@@ -88,6 +91,11 @@ public class ConnectorClient {
      */
     public SubmitSigningRequestResult submitSigningRequest(SubmitSigningRequestStepInput input, String jobFullName, int buildNumber, String sha256ArtifactPath)
             throws ConnectorException {
+        return inContext("submitting signing request", () -> submit(input, jobFullName, buildNumber, sha256ArtifactPath));
+    }
+
+    private SubmitSigningRequestResult submit(SubmitSigningRequestStepInput input, String jobFullName, int buildNumber, String sha256ArtifactPath)
+            throws ConnectorException {
         String requestJson;
         try {
             requestJson = objectMapper.writeValueAsString(createSubmitRequest(input, jobFullName, buildNumber, sha256ArtifactPath));
@@ -117,22 +125,21 @@ public class ConnectorClient {
 
     /// Uploads the unsigned artifact of a submitted signing request
     public void uploadUnsignedArtifact(UUID organizationId, UUID signingRequestId, File artifact) throws ConnectorException {
-        if (!artifact.isFile()) {
-            throw new ConnectorException(String.format("Artifact file '%s' does not exist", artifact.getAbsolutePath()));
-        }
+        inContext("uploading unsigned artifact", () -> {
+            if (!artifact.isFile()) {
+                throw new ConnectorException(String.format("Artifact file '%s' does not exist", artifact.getAbsolutePath()));
+            }
 
-        Request request = createRequestBuilder(signingRequestUrl(organizationId, signingRequestId) + "/UnsignedArtifact")
-                .post(RequestBody.create(artifact, OCTET_STREAM))
-                .build();
+            Request request = createRequestBuilder(signingRequestUrl(organizationId, signingRequestId) + "/UnsignedArtifact")
+                    .post(RequestBody.create(artifact, OCTET_STREAM))
+                    .build();
 
-        logger.println("Uploading the unsigned artifact to the connector...");
-        try {
+            logger.println("Uploading the unsigned artifact to the connector...");
             // send() only returns successful responses, they have no content
             send(request).close();
-        } catch (ConnectorException ex) {
-            throw new ConnectorException(String.format("Artifact upload error: %s", ex.getMessage()), ex);
-        }
-        logger.println("The unsigned artifact has been successfully uploaded");
+            logger.println("The unsigned artifact has been successfully uploaded");
+            return null;
+        });
     }
 
     /**
@@ -170,7 +177,10 @@ public class ConnectorClient {
 
         TemporaryFile signedArtifact = new TemporaryFile();
         try {
-            download(request, signedArtifact.getFile());
+            inContext("downloading signed artifact", () -> {
+                download(request, signedArtifact.getFile());
+                return null;
+            });
             return signedArtifact;
         } catch (ConnectorException ex) {
             signedArtifact.close();
@@ -188,7 +198,7 @@ public class ConnectorClient {
                 .get()
                 .build();
 
-        return readJson(send(request), ConnectorSigningRequestStatusResponse.class);
+        return inContext("getting signing request status", () -> readJson(send(request), ConnectorSigningRequestStatusResponse.class));
     }
 
     private void download(Request request, File targetFile) throws ConnectorException {
@@ -196,8 +206,10 @@ public class ConnectorClient {
              InputStream stream = response.body().byteStream();
              OutputStream outStream = new FileOutputStream(targetFile)) {
             stream.transferTo(outStream);
+        } catch (ConnectorException ex) {
+            throw ex;
         } catch (IOException ex) {
-            throw new ConnectorException(String.format("Artifact download error: %s", ex.getMessage()), ex);
+            throw new ConnectorException(ex.getMessage(), ex);
         }
     }
 
@@ -281,7 +293,7 @@ public class ConnectorClient {
             // an aborted build cancels the running request and interrupts the thread, RetryAndPolling then stops retrying
             response = RetryAndPolling.executeWithRetries(httpClient, request, serviceUnavailableTimeout, logger::println);
         } catch (IOException ex) {
-            throw new ConnectorException(String.format("SignPath communication error: %s", ex.getMessage()), ex);
+            throw new ConnectorException(ex.getMessage(), ex);
         }
 
         if (!response.isSuccessful()) {
@@ -309,16 +321,66 @@ public class ConnectorClient {
         return result;
     }
 
-    private static String formatResponseError(Response response) {
-        String responseBody = "";
+    @FunctionalInterface
+    private interface ConnectorCall<T> {
+        T execute() throws ConnectorException;
+    }
+
+    /// Prefixes an error with the operation, e.g. "Error submitting signing request: ..." (the same wording as the TeamCity plugin)
+    private static <T> T inContext(String operation, ConnectorCall<T> call) throws ConnectorException {
         try {
-            responseBody = response.body().string();
+            return call.execute();
+        } catch (ConnectorException ex) {
+            throw new ConnectorException(String.format("Error %s: %s", operation, ex.getMessage()), ex);
+        }
+    }
+
+    /// The message for an error response, e.g. "SignPath Pipeline Connector API returned status code 404 (Not Found). No endpoint was found"
+    /// (the same wording as the TeamCity plugin).
+    /// The connector describes its errors in the response, other components (e.g. a reverse proxy) return e.g. an HTML page or nothing.
+    private static String formatResponseError(Response response) {
+        // the reason phrase is sent by the server, it is empty for HTTP/2 responses
+        String reasonPhrase = response.message().isBlank() ? "" : String.format(" (%s)", response.message());
+        StringBuilder message = new StringBuilder(String.format("SignPath Pipeline Connector API returned status code %d%s.", response.code(), reasonPhrase));
+
+        String body = "";
+        try {
+            body = response.body().string();
         } catch (IOException ignored) {
             // the status code is reported without the body
         }
 
-        String additionalReason = response.code() == 401 ? " Did you provide the correct ApiToken?" : "";
-        String serverMessage = responseBody.isEmpty() ? "" : String.format(" (Server reported the following message: '%s')", responseBody);
-        return String.format("The SignPath Pipeline Connector returned status code %d.%s%s", response.code(), additionalReason, serverMessage);
+        ConnectorErrorResponse errorResponse = null;
+        try {
+            errorResponse = objectMapper.readValue(body, ConnectorErrorResponse.class);
+        } catch (JsonProcessingException ignored) {
+            // the raw body is reported below
+        }
+
+        String reason = errorResponse == null
+                ? body
+                : Stream.of(errorResponse.error(), errorResponse.detail(), body)
+                        .filter(text -> text != null && !text.isBlank())
+                        .findFirst()
+                        .orElse("");
+        if (!reason.isBlank()) {
+            message.append(' ').append(reason.trim());
+        }
+
+        if (response.code() == 401) {
+            message.append(" Did you provide the correct API token?");
+        }
+
+        if (errorResponse != null && errorResponse.validationResult() != null && errorResponse.validationResult().errors() != null) {
+            message.append(System.lineSeparator()).append("Validation errors:");
+            for (ConnectorErrorResponse.ValidationError error : errorResponse.validationResult().errors()) {
+                message.append(System.lineSeparator()).append("\t * ").append(error.error());
+                if (error.howToFix() != null) {
+                    message.append(". How to fix: ").append(error.howToFix());
+                }
+            }
+        }
+
+        return message.toString();
     }
 }

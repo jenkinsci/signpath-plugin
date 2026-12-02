@@ -161,7 +161,34 @@ public class ConnectorClientTest {
         ConnectorException exception = assertThrows(ConnectorException.class, () ->
                 submit(submitInput(null, null)));
 
-        assertEquals("no signing request created", exception.getMessage());
+        assertEquals("Error submitting signing request: no signing request created", exception.getMessage());
+    }
+
+    @Test
+    public void submitSigningRequest_withConnectorError_throwsTheError() {
+        server.stubFor(post(urlEqualTo(SIGNING_REQUESTS_PATH))
+                .willReturn(aResponse().withStatus(400).withBody("{\"signingRequestId\":null,\"validationResult\":null,\"signingRequestUrl\":null,"
+                        + "\"error\":\"No matching entity was found\\ntraceId: 00-13f2-03\",\"logs\":[]}")));
+
+        ConnectorException exception = assertThrows(ConnectorException.class, () -> submit(submitInput(null, null)));
+
+        assertEquals("Error submitting signing request: SignPath Pipeline Connector API returned status code 400 (Bad Request). "
+                + "No matching entity was found\ntraceId: 00-13f2-03", exception.getMessage());
+    }
+
+    @Test
+    public void submitSigningRequest_withValidationErrors_throwsTheValidationErrors() {
+        server.stubFor(post(urlEqualTo(SIGNING_REQUESTS_PATH))
+                .willReturn(aResponse().withStatus(400).withBody("{\"error\":\"The signing request is invalid\",\"validationResult\":{\"errors\":["
+                        + "{\"error\":\"Unknown project\",\"howToFix\":\"Check the project slug\"},{\"error\":\"Unknown policy\",\"howToFix\":null}]}}")));
+
+        ConnectorException exception = assertThrows(ConnectorException.class, () -> submit(submitInput(null, null)));
+
+        String newLine = System.lineSeparator();
+        assertTrue(exception.getMessage(), exception.getMessage().endsWith("The signing request is invalid" + newLine
+                + "Validation errors:" + newLine
+                + "\t * Unknown project. How to fix: Check the project slug" + newLine
+                + "\t * Unknown policy"));
     }
 
     @Test
@@ -172,7 +199,7 @@ public class ConnectorClientTest {
         ConnectorException exception = assertThrows(ConnectorException.class, () ->
                 submit(submitInput(null, null)));
 
-        assertTrue(exception.getMessage(), exception.getMessage().startsWith("Reading the response of the SignPath Pipeline Connector failed"));
+        assertTrue(exception.getMessage(), exception.getMessage().startsWith("Error submitting signing request: Reading the response of the SignPath Pipeline Connector failed"));
     }
 
     @Test
@@ -216,7 +243,7 @@ public class ConnectorClientTest {
         ConnectorException exception = assertThrows(ConnectorException.class, () ->
                 connectorClient.waitForFinalSigningRequestStatus(ORG_ID, SIGNING_REQUEST_ID));
 
-        assertTrue(exception.getMessage(), exception.getMessage().startsWith("The SignPath Pipeline Connector returned status code 404."));
+        assertTrue(exception.getMessage(), exception.getMessage().startsWith("Error getting signing request status: SignPath Pipeline Connector API returned status code 404"));
         singleRequest(server.findAll(getRequestedFor(urlEqualTo(SIGNING_REQUEST_PATH + "/Status"))));
     }
 
@@ -241,7 +268,7 @@ public class ConnectorClientTest {
         ConnectorException exception = assertThrows(ConnectorException.class, () ->
                 connectorClient.uploadUnsignedArtifact(ORG_ID, SIGNING_REQUEST_ID, artifact));
 
-        assertTrue(exception.getMessage(), exception.getMessage().startsWith("Artifact upload error:"));
+        assertTrue(exception.getMessage(), exception.getMessage().startsWith("Error uploading unsigned artifact: "));
         assertTrue(exception.getMessage(), exception.getMessage().contains("upload failed"));
         assertNotNull(exception.getCause());
     }
@@ -254,7 +281,7 @@ public class ConnectorClientTest {
         ConnectorException exception = assertThrows(ConnectorException.class, () ->
                 connectorClient.uploadUnsignedArtifact(ORG_ID, SIGNING_REQUEST_ID, artifact));
 
-        assertTrue(exception.getMessage(), exception.getMessage().contains("Did you provide the correct ApiToken?"));
+        assertTrue(exception.getMessage(), exception.getMessage().contains("Did you provide the correct API token?"));
     }
 
     @Test
