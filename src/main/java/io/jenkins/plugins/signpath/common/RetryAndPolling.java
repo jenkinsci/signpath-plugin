@@ -45,6 +45,7 @@ public final class RetryAndPolling {
     ///         the caller must check whether it is successful and close it
     /// @throws IOException the exception of the last attempt, if it failed without a response
     /// @throws InterruptedIOException if the thread was interrupted while waiting for the next attempt
+    /// @throws IllegalArgumentException if `maxDuration` leaves no time for a retry
     public static Response executeWithRetries(OkHttpClient httpClient, Request request, Duration maxDuration, Consumer<String> log) throws IOException {
         RetryPolicyBuilder<Response> builder = RetryPolicy.<Response>builder()
                 .handle(IOException.class)
@@ -89,6 +90,7 @@ public final class RetryAndPolling {
     ///
     /// @return the last result; `isDone` is false for it if the timeout was exceeded
     /// @throws CancellationException if the thread was interrupted while waiting
+    /// @throws IllegalArgumentException if `timeout` leaves no time for a second poll
     @SuppressWarnings("unchecked")
     public static <T, E extends Exception> T pollUntil(Poll<T, E> poll, Predicate<T> isDone, Duration interval, Duration timeout, Consumer<T> onWaiting) throws E {
         RetryPolicyBuilder<T> builder = RetryPolicy.<T>builder()
@@ -137,7 +139,7 @@ public final class RetryAndPolling {
     /// Failsafe shortens the last delay to the remaining time, so the last attempt happens when `maxDuration` is reached.
     /// Its delays are whole milliseconds, so that attempt can start slightly too early; Failsafe would then retry without a delay
     /// until `maxDuration` is reached. Stopping when less than `MIN_TIME_FOR_RETRY` remains prevents that.
-    /// Failsafe rejects a `maxDuration` that is not longer than the (first) delay: there is no time for a retry then.
+    /// A `maxDuration` that is not longer than the (first) delay leaves no time for a retry and is rejected.
     private static <R> void limitDuration(RetryPolicyBuilder<R> builder, int maxRetries, Duration firstDelay, Duration maxDuration) {
         if (maxDuration.compareTo(firstDelay) > 0) {
             long deadline = System.nanoTime() + maxDuration.toNanos();
@@ -146,7 +148,7 @@ public final class RetryAndPolling {
                     .withMaxDuration(maxDuration)
                     .abortIf((result, exception) -> deadline - System.nanoTime() < MIN_TIME_FOR_RETRY.toNanos());
         } else {
-            builder.withMaxRetries(0);
+            throw new IllegalArgumentException(String.format("The time limit (%s) must be longer than the first delay (%s)", maxDuration, firstDelay));
         }
     }
 

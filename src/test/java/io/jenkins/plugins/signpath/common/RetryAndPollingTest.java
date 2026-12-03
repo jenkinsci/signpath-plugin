@@ -106,13 +106,9 @@ public class RetryAndPollingTest {
     }
 
     @Test
-    public void executeWithRetries_acceptsMaxDurationShorterThanTheRetryDelay() throws Exception {
-        stubSequence(aResponse().withStatus(503), aResponse().withStatus(200));
-
-        try (Response response = execute(Duration.ofMillis(500))) {
-            assertEquals(503, response.code());
-        }
-        assertEquals(1, requestCount());
+    public void executeWithRetries_rejectsMaxDurationNotLongerThanTheFirstRetryDelay() {
+        assertThrows(IllegalArgumentException.class, () -> execute(Duration.ofSeconds(1)));
+        assertEquals(0, requestCount());
     }
 
     @Test
@@ -209,14 +205,13 @@ public class RetryAndPollingTest {
         assertTrue("calls: " + calls.get(), calls.get() >= 4 && calls.get() <= 7);
     }
 
-    @Test(timeout = 5000)
-    public void pollUntil_acceptsTimeoutShorterThanTheInterval() {
+    @Test
+    public void pollUntil_rejectsTimeoutNotLongerThanTheInterval() {
         AtomicInteger calls = new AtomicInteger();
 
-        int result = RetryAndPolling.pollUntil(calls::incrementAndGet, r -> false, Duration.ofSeconds(10), Duration.ofSeconds(1), r -> {
-        });
-
-        assertEquals(1, result);
+        assertThrows(IllegalArgumentException.class, () -> RetryAndPolling.pollUntil(calls::incrementAndGet, r -> false, Duration.ofSeconds(5), Duration.ofSeconds(5), r -> {
+        }));
+        assertEquals(0, calls.get());
     }
 
     @Test
