@@ -18,6 +18,7 @@ import java.util.UUID;
 @Getter
 public abstract class SignPathStepBase extends Step {
     public static final String DEFAULT_API_TOKEN_CREDENTIAL_ID = "SignPath.ApiToken";
+    private static final int MIN_TIMEOUT_IN_SECONDS = 10;
 
     // we set some sensible defaults for various timeouts, note that the
     // serviceUnavailableTimeoutInSeconds is used for upload, download and wait operations
@@ -71,12 +72,22 @@ public abstract class SignPathStepBase extends Step {
             throw new AbortException("connectorEndpointSlug must be configured in Jenkins system configuration under 'Code Signing with SignPath' or set at the step level");
         }
 
+        ensureMinTimeout(getServiceUnavailableTimeoutInSeconds(), "serviceUnavailableTimeoutInSeconds");
+        ensureMinTimeout(getWaitForCompletionTimeoutInSeconds(), "waitForCompletionTimeoutInSeconds");
+
         return new ApiConfiguration(
                 SignPathPluginGlobalConfiguration.toUrl(connectorUrl),
                 endpointSlug,
                 getServiceUnavailableTimeoutInSeconds(),
                 getUploadAndDownloadRequestTimeoutInSeconds(),
                 getWaitForCompletionTimeoutInSeconds());
+    }
+
+    /// The timeouts of the retries and the polling must leave time for at least one retry (after 1 second) or status check (after 5 seconds)
+    private static void ensureMinTimeout(int timeoutInSeconds, String name) throws AbortException {
+        if (timeoutInSeconds < MIN_TIMEOUT_IN_SECONDS) {
+            throw new AbortException(String.format("%s must be at least %d", name, MIN_TIMEOUT_IN_SECONDS));
+        }
     }
 
     protected UUID ensureValidUUID(String input, String name) throws AbortException {

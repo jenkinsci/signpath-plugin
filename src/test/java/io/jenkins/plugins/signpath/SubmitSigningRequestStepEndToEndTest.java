@@ -349,6 +349,30 @@ public class SubmitSigningRequestStepEndToEndTest {
     }
 
     @Theory
+    public void submitSigningRequest_withTooShortServiceUnavailableTimeout_fails() throws Exception {
+        configureGlobalConfig();
+
+        WorkflowJob workflowJob = j.createWorkflow("SignPath",
+                "writeFile text: 'content', file: '" + UNSIGNED_ARTIFACT_PATH + "'; " +
+                        "submitSigningRequest(" +
+                        "inputArtifactPath: '" + UNSIGNED_ARTIFACT_PATH + "', " +
+                        "apiTokenCredentialId: '" + Some.stringNonEmpty() + "'," +
+                        "organizationId: '" + Some.uuid() + "'," +
+                        "projectSlug: '" + Some.stringNonEmpty() + "'," +
+                        "signingPolicySlug: '" + Some.stringNonEmpty() + "'," +
+                        "serviceUnavailableTimeoutInSeconds: 9);");
+
+        // ACT
+        QueueTaskFuture<WorkflowRun> runFuture = workflowJob.scheduleBuild2(0);
+        assert runFuture != null;
+        WorkflowRun run = runFuture.get();
+
+        // ASSERT
+        assertEquals(Result.FAILURE, run.getResult());
+        assertTrue(run.getLog(), run.getLog().contains("ERROR: serviceUnavailableTimeoutInSeconds must be at least 10"));
+    }
+
+    @Theory
     public void submitSigningRequest_withMissingField_fails() throws Exception {
         configureGlobalConfig();
 
