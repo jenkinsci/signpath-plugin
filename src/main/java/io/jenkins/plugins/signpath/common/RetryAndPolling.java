@@ -3,7 +3,6 @@ package io.jenkins.plugins.signpath.common;
 import dev.failsafe.Failsafe;
 import dev.failsafe.FailsafeException;
 import dev.failsafe.RetryPolicy;
-import dev.failsafe.RetryPolicyBuilder;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.Response;
@@ -27,7 +26,6 @@ public final class RetryAndPolling {
     private static final Duration INITIAL_RETRY_DELAY = Duration.ofSeconds(1);
     private static final double RETRY_DELAY_FACTOR = 3; // 1s, 3s, 9s, 27s
     private static final Duration MAX_RETRY_DELAY = Duration.ofSeconds(27);
-    private static final Duration MIN_TIME_FOR_RETRY = Duration.ofMillis(10);
 
     /// A poll that may throw a checked exception, which is passed on to the caller of `pollUntil`
     @FunctionalInterface
@@ -47,15 +45,16 @@ public final class RetryAndPolling {
     /// @throws InterruptedIOException if the thread was interrupted while waiting for the next attempt
     /// @throws IllegalArgumentException if `maxDuration` leaves no time for a retry
     public static Response executeWithRetries(OkHttpClient httpClient, Request request, Duration maxDuration, Consumer<String> log) throws IOException {
-        RetryPolicyBuilder<Response> builder = RetryPolicy.<Response>builder()
+        requireLongerThan(maxDuration, INITIAL_RETRY_DELAY, "maxDuration", "first retry delay");
+
+        RetryPolicy<Response> retryPolicy = RetryPolicy.<Response>builder()
                 .handle(IOException.class)
                 .handleResultIf(response -> TRANSIENT_STATUS_CODES.contains(response.code()))
                 .abortIf((response, exception) -> Thread.currentThread().isInterrupted())
-                .withBackoff(INITIAL_RETRY_DELAY, MAX_RETRY_DELAY, RETRY_DELAY_FACTOR);
-
-        limitDuration(builder, MAX_RETRIES, INITIAL_RETRY_DELAY, maxDuration);
-
-        RetryPolicy<Response> retryPolicy = builder
+                .withBackoff(INITIAL_RETRY_DELAY, MAX_RETRY_DELAY, RETRY_DELAY_FACTOR)
+                .withMaxRetries(MAX_RETRIES)
+                // the last delay is shortened to the remaining time, so the last attempt happens when maxDuration is reached
+                .withMaxDuration(maxDuration)
                 .onFailedAttempt(event -> log.accept(String.format("Request to '%s' failed: %s", request.url(),
                         event.getLastException() != null
                                 ? event.getLastException().toString()
@@ -93,15 +92,15 @@ public final class RetryAndPolling {
     /// @throws IllegalArgumentException if `timeout` leaves no time for a second poll
     @SuppressWarnings("unchecked")
     public static <T, E extends Exception> T pollUntil(Poll<T, E> poll, Predicate<T> isDone, Duration interval, Duration timeout, Consumer<T> onWaiting) throws E {
-        RetryPolicyBuilder<T> builder = RetryPolicy.<T>builder()
+        requireLongerThan(timeout, interval, "timeout", "interval");
+
+        RetryPolicy<T> retryPolicy = RetryPolicy.<T>builder()
                 .handleResultIf(result -> !isDone.test(result))
                 .abortOn(Exception.class)
                 .abortIf(result -> Thread.currentThread().isInterrupted())
-                .withDelay(interval);
-
-        limitDuration(builder, -1, interval, timeout);
-
-        RetryPolicy<T> retryPolicy = builder
+                .withDelay(interval)
+                .withMaxRetries(-1)
+                .withMaxDuration(timeout)
                 .onFailedAttempt(event -> onWaiting.accept(event.getLastResult()))
                 .build();
 
@@ -136,19 +135,9 @@ public final class RetryAndPolling {
                 : String.format(Locale.ROOT, "%.1f seconds", millis / 1000.0);
     }
 
-    /// Failsafe shortens the last delay to the remaining time, so the last attempt happens when `maxDuration` is reached.
-    /// Its delays are whole milliseconds, so that attempt can start slightly too early; Failsafe would then retry without a delay
-    /// until `maxDuration` is reached. Stopping when less than `MIN_TIME_FOR_RETRY` remains prevents that.
-    /// A `maxDuration` that is not longer than the (first) delay leaves no time for a retry and is rejected.
-    private static <R> void limitDuration(RetryPolicyBuilder<R> builder, int maxRetries, Duration firstDelay, Duration maxDuration) {
-        if (maxDuration.compareTo(firstDelay) > 0) {
-            long deadline = System.nanoTime() + maxDuration.toNanos();
-            builder
-                    .withMaxRetries(maxRetries)
-                    .withMaxDuration(maxDuration)
-                    .abortIf((result, exception) -> deadline - System.nanoTime() < MIN_TIME_FOR_RETRY.toNanos());
-        } else {
-            throw new IllegalArgumentException(String.format("The time limit (%s) must be longer than the first delay (%s)", maxDuration, firstDelay));
+    private static void requireLongerThan(Duration duration, Duration delay, String durationName, String delayName) {
+        if (duration.compareTo(delay) <= 0) {
+            throw new IllegalArgumentException(String.format("The %s (%s) must be longer than the %s (%s)", durationName, duration, delayName, delay));
         }
     }
 

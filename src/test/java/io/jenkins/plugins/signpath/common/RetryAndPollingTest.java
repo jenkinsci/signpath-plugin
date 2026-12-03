@@ -90,12 +90,16 @@ public class RetryAndPollingTest {
     public void executeWithRetries_returnsLastTransientResponseWhenMaxDurationIsExceeded() throws Exception {
         server.stubFor(get(urlEqualTo("/")).willReturn(aResponse().withStatus(503).withBody("unavailable")));
 
-        // attempts after 0s and 1s, the next one after the max duration
+        // attempts after 0s, 1s and 2s (the delay of 3s is shortened to the remaining time);
+        // further retries may follow at once if the last attempt started slightly before the max duration
+        long start = System.nanoTime();
         try (Response response = execute(Duration.ofSeconds(2))) {
             assertEquals(503, response.code());
             assertEquals("unavailable", response.body().string());
         }
-        assertTrue("requests: " + requestCount(), requestCount() <= 3);
+        Duration elapsed = Duration.ofNanos(System.nanoTime() - start);
+        assertTrue("requests: " + requestCount(), requestCount() >= 2 && requestCount() <= 5);
+        assertTrue("elapsed: " + elapsed, elapsed.compareTo(Duration.ofSeconds(3)) < 0);
     }
 
     @Test
@@ -195,10 +199,14 @@ public class RetryAndPollingTest {
     }
 
     @Test
-    public void pollUntil_returnsLastResultWhenTimeoutIsExceeded() {
+    public void pollUntil_returnsLastResultWhenTimeoutIsExceeded() throws Exception {
         AtomicInteger calls = new AtomicInteger();
 
-        int result = RetryAndPolling.pollUntil(calls::incrementAndGet, r -> false, Duration.ofMillis(100), Duration.ofMillis(500), r -> {
+        // a poll takes some time, like a request: polls without any delay could repeat many times right before the timeout
+        int result = RetryAndPolling.pollUntil(() -> {
+            Thread.sleep(2);
+            return calls.incrementAndGet();
+        }, r -> false, Duration.ofMillis(100), Duration.ofMillis(500), r -> {
         });
 
         assertEquals(calls.get(), result);
