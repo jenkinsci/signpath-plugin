@@ -64,7 +64,7 @@ public final class RetryAndPolling {
                     if (event.getLastResult() != null) {
                         event.getLastResult().close();
                     }
-                    log.accept(String.format("Waiting %s before retry %d/%d", formatDelay(event.getDelay()), event.getAttemptCount(), MAX_RETRIES));
+                    log.accept(String.format(Locale.ROOT, "Waiting %.1f seconds before retry %d/%d", event.getDelay().toMillis() / 1000.0, event.getAttemptCount(), MAX_RETRIES));
                 })
                 .build();
 
@@ -121,18 +121,6 @@ public final class RetryAndPolling {
         }
 
         return result;
-    }
-
-    /// e.g. "1 second", "27 seconds" or "0.8 seconds" for a delay that is shortened to the remaining time
-    static String formatDelay(Duration delay) {
-        long millis = delay.toMillis();
-        if (millis == 1000) {
-            return "1 second";
-        }
-
-        return millis % 1000 == 0
-                ? String.format("%d seconds", millis / 1000)
-                : String.format(Locale.ROOT, "%.1f seconds", millis / 1000.0);
     }
 
     private static void requireLongerThan(Duration duration, Duration delay, String durationName, String delayName) {
