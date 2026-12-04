@@ -1,14 +1,17 @@
 package io.jenkins.plugins.signpath;
 
 import hudson.Extension;
+import hudson.ExtensionList;
+import hudson.util.FormValidation;
 import jenkins.model.GlobalConfiguration;
 import lombok.Getter;
 import org.kohsuke.stapler.DataBoundSetter;
-import hudson.util.FormValidation;
+import org.kohsuke.stapler.QueryParameter;
+
 import java.net.MalformedURLException;
+import java.net.URI;
 import java.net.URL;
 import java.util.UUID;
-import org.kohsuke.stapler.QueryParameter;
 
 @Getter
 @Extension
@@ -25,6 +28,10 @@ public class SignPathPluginGlobalConfiguration extends GlobalConfiguration {
         load();
     }
 
+    public static SignPathPluginGlobalConfiguration get() {
+        return ExtensionList.lookupSingleton(SignPathPluginGlobalConfiguration.class);
+    }
+
     // ConnectorURL
 
     @DataBoundSetter
@@ -38,12 +45,7 @@ public class SignPathPluginGlobalConfiguration extends GlobalConfiguration {
             return FormValidation.error("Connector URL is required.");
         }
 
-        try {
-            new URL(value);
-            return FormValidation.ok();
-        } catch (MalformedURLException e) {
-            return FormValidation.error("Connector URL must be a valid url.");
-        }
+        return isValidUrl(value) ? FormValidation.ok() : FormValidation.error("Connector URL must be a valid url.");
     }
 
     // ConnectorEndpointSlug
@@ -52,14 +54,6 @@ public class SignPathPluginGlobalConfiguration extends GlobalConfiguration {
     public void setConnectorEndpointSlug(String connectorEndpointSlug) {
         this.connectorEndpointSlug = connectorEndpointSlug;
         save();
-    }
-
-    public FormValidation doCheckConnectorEndpointSlug(@QueryParameter String value) {
-        if (value == null || value.trim().isEmpty()) {
-            return FormValidation.ok();
-        }
-
-        return FormValidation.ok();
     }
 
     // OrganizationId
@@ -75,19 +69,33 @@ public class SignPathPluginGlobalConfiguration extends GlobalConfiguration {
             return FormValidation.ok();
         }
 
-        if (!isValidUUID(value)) {
-            return FormValidation.error("Default organization ID must be a valid uuid.");
-        }
-
-        return FormValidation.ok();
+        return isValidUUID(value) ? FormValidation.ok() : FormValidation.error("Default organization ID must be a valid uuid.");
     }
 
-    protected boolean isValidUUID(String input) {
+    static boolean isValidUUID(String input) {
         try {
             UUID.fromString(input);
             return true;
         } catch (IllegalArgumentException ex) {
             return false;
+        }
+    }
+
+    static boolean isValidUrl(String input) {
+        try {
+            toUrl(input);
+            return true;
+        } catch (IllegalArgumentException ex) {
+            return false;
+        }
+    }
+
+    /// @throws IllegalArgumentException if the input is not a valid absolute URL
+    static URL toUrl(String input) {
+        try {
+            return URI.create(input).toURL();
+        } catch (MalformedURLException ex) {
+            throw new IllegalArgumentException(ex.getMessage(), ex);
         }
     }
 }

@@ -1,15 +1,12 @@
 package io.jenkins.plugins.signpath;
 
-import com.google.common.collect.ImmutableSet;
 import edu.umd.cs.findbugs.annotations.NonNull;
-import hudson.EnvVars;
+import hudson.AbortException;
 import hudson.Extension;
 import hudson.FilePath;
 import hudson.Launcher;
 import hudson.model.Run;
 import hudson.model.TaskListener;
-import io.jenkins.plugins.signpath.ApiIntegration.ApiConfiguration;
-import io.jenkins.plugins.signpath.Exceptions.SignPathStepInvalidArgumentException;
 import lombok.Getter;
 import org.jenkinsci.plugins.workflow.steps.StepContext;
 import org.jenkinsci.plugins.workflow.steps.StepDescriptor;
@@ -17,7 +14,6 @@ import org.jenkinsci.plugins.workflow.steps.StepExecution;
 import org.kohsuke.stapler.DataBoundConstructor;
 import org.kohsuke.stapler.DataBoundSetter;
 
-import java.io.IOException;
 import java.util.Map;
 import java.util.Set;
 
@@ -55,18 +51,17 @@ public class SubmitSigningRequestStep extends SignPathStepBase {
 
     @DataBoundConstructor
     public SubmitSigningRequestStep() {
-        super();
     }
 
     @Override
-    public StepExecution start(StepContext context) throws IOException, InterruptedException, SignPathStepInvalidArgumentException {
+    public StepExecution start(StepContext context) throws AbortException {
         if (getOutputArtifactPath() != null && !getOutputArtifactPath().isEmpty() && !getWaitForCompletion()) {
-            throw new SignPathStepInvalidArgumentException("outputArtifactPath can only be set if waitForCompletion is true");
+            throw new AbortException("outputArtifactPath can only be set if waitForCompletion is true");
         }
 
         if (getInputArtifactRetrievalHttpHeaders() != null && !getInputArtifactRetrievalHttpHeaders().isEmpty()
                 && (getInputArtifactRetrievalUrl() == null || getInputArtifactRetrievalUrl().isEmpty())) {
-            throw new SignPathStepInvalidArgumentException("inputArtifactRetrievalHttpHeaders can only be provided together with inputArtifactRetrievalUrl");
+            throw new AbortException("inputArtifactRetrievalHttpHeaders can only be provided together with inputArtifactRetrievalUrl");
         }
 
         SubmitSigningRequestStepInput input = new SubmitSigningRequestStepInput(
@@ -83,20 +78,7 @@ public class SubmitSigningRequestStep extends SignPathStepBase {
                 getInputArtifactRetrievalUrl(),
                 getInputArtifactRetrievalHttpHeaders());
 
-        ApiConfiguration apiConfiguration = getAndValidateApiConfiguration();
-        SignPathContainer container = SignPathContainer.build(context, apiConfiguration);
-
-        return new SubmitSigningRequestStepExecution(input,
-                container.getSecretRetriever(),
-                container.getArtifactFileManager(),
-                container.getPipelineConnectorFacadeFactory(),
-                container.getTaskListener(),
-                container.getStepContext());
-    }
-
-    @Override
-    public DescriptorImpl getDescriptor() {
-        return (DescriptorImpl) super.getDescriptor();
+        return new SubmitSigningRequestStepExecution(input, getAndValidateApiConfiguration(), context);
     }
 
     @Extension
@@ -104,7 +86,7 @@ public class SubmitSigningRequestStep extends SignPathStepBase {
 
         @Override
         public Set<? extends Class<?>> getRequiredContext() {
-            return ImmutableSet.of(FilePath.class, Run.class, Launcher.class, TaskListener.class, EnvVars.class);
+            return Set.of(FilePath.class, Run.class, Launcher.class, TaskListener.class);
         }
 
         @Override
@@ -119,11 +101,8 @@ public class SubmitSigningRequestStep extends SignPathStepBase {
         }
     }
 
-    public String getOrganizationIdWithGlobal() throws SignPathStepInvalidArgumentException {
-        return getWithGlobalConfig(
-            organizationId,
-            SignPathPluginGlobalConfiguration::getOrganizationId,
-            "organizationId", true);
+    public String getOrganizationIdWithGlobal() {
+        return stepOrGlobal(organizationId, SignPathPluginGlobalConfiguration.get().getOrganizationId());
     }
 
     public boolean getWaitForCompletion() {
