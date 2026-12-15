@@ -6,7 +6,7 @@ import com.github.tomakehurst.wiremock.junit.WireMockRule;
 import hudson.FilePath;
 import hudson.model.Result;
 import hudson.model.queue.QueueTaskFuture;
-import io.jenkins.plugins.signpath.TestUtils.*;
+import io.jenkins.plugins.signpath.testutils.*;
 import org.jenkinsci.plugins.workflow.job.WorkflowJob;
 import org.jenkinsci.plugins.workflow.job.WorkflowRun;
 import org.junit.Rule;
@@ -56,7 +56,7 @@ public class GetSignedArtifactStepEndToEndTest {
         wireMockRule.stubFor(get(urlEqualTo(statusRoute))
                 .willReturn(aResponse()
                         .withStatus(200)
-                        .withBody("{status: 'Completed', isFinalStatus: true, webLink: 'https://app.signpath.io/sr'}")));
+                        .withBody("{\"status\": \"Completed\", \"isFinalStatus\": true, \"webLink\": \"https://app.signpath.io/sr\"}")));
 
         wireMockRule.stubFor(get(urlEqualTo(signedArtifactRoute))
                 .willReturn(aResponse()
@@ -99,7 +99,9 @@ public class GetSignedArtifactStepEndToEndTest {
 
         // ASSERT
         assertEquals(Result.FAILURE, run.getResult());
-        assertTrue(run.getLog().contains("SignPathStepInvalidArgumentException"));
+        assertTrue(run.getLog(), run.getLog().contains("ERROR: organizationId must be set"));
+        // an AbortException is reported without a stack trace
+        assertFalse(run.getLog(), run.getLog().contains("\tat "));
     }
 
     private WorkflowJob createWorkflowJob(String apiTokenCredentialId,

@@ -4,15 +4,9 @@ import com.cloudbees.plugins.credentials.CredentialsScope;
 import com.cloudbees.plugins.credentials.CredentialsStore;
 import com.github.tomakehurst.wiremock.junit.WireMockRule;
 import hudson.FilePath;
-import hudson.Launcher;
-import hudson.model.FingerprintMap;
 import hudson.model.Result;
-import hudson.model.TaskListener;
 import hudson.model.queue.QueueTaskFuture;
-import io.jenkins.plugins.signpath.Artifacts.DefaultArtifactFileManager;
-import io.jenkins.plugins.signpath.Common.TemporaryFile;
-import io.jenkins.plugins.signpath.Exceptions.ArtifactNotFoundException;
-import io.jenkins.plugins.signpath.TestUtils.*;
+import io.jenkins.plugins.signpath.testutils.*;
 import org.jenkinsci.plugins.workflow.job.WorkflowJob;
 import org.jenkinsci.plugins.workflow.job.WorkflowRun;
 import org.junit.Rule;
@@ -233,14 +227,9 @@ public class SubmitSigningRequestStepEndToEndTest {
         // ASSERT
         assertSuccess(run);
 
-        Launcher launcher = j.createLocalLauncher();
-        TaskListener listener = j.createTaskListener();
-        FingerprintMap fingerprintMap = j.jenkins.getFingerprintMap();
-        DefaultArtifactFileManager artifactFileManager = new DefaultArtifactFileManager(fingerprintMap, run, launcher, listener);
-
         // The .sha256 sidecar MUST be archived on Jenkins and contain the base64-encoded SHA-256 of the artifact
-        TemporaryFile hashFile = artifactFileManager.retrieveArtifact(SHA256_ARTIFACT_PATH);
-        byte[] hashFileContent = TemporaryFileUtil.getContentAndDispose(hashFile);
+        byte[] hashFileContent = ArtifactUtil.readArtifact(run, SHA256_ARTIFACT_PATH);
+        assertNotNull(hashFileContent);
         String sha256Base64 = new String(hashFileContent, StandardCharsets.UTF_8);
         byte[] decodedHash = Base64.getDecoder().decode(sha256Base64);
         assertEquals(32, decodedHash.length);
@@ -360,6 +349,30 @@ public class SubmitSigningRequestStepEndToEndTest {
     }
 
     @Theory
+    public void submitSigningRequest_withTooShortServiceUnavailableTimeout_fails() throws Exception {
+        configureGlobalConfig();
+
+        WorkflowJob workflowJob = j.createWorkflow("SignPath",
+                "writeFile text: 'content', file: '" + UNSIGNED_ARTIFACT_PATH + "'; " +
+                        "submitSigningRequest(" +
+                        "inputArtifactPath: '" + UNSIGNED_ARTIFACT_PATH + "', " +
+                        "apiTokenCredentialId: '" + Some.stringNonEmpty() + "'," +
+                        "organizationId: '" + Some.uuid() + "'," +
+                        "projectSlug: '" + Some.stringNonEmpty() + "'," +
+                        "signingPolicySlug: '" + Some.stringNonEmpty() + "'," +
+                        "serviceUnavailableTimeoutInSeconds: 9);");
+
+        // ACT
+        QueueTaskFuture<WorkflowRun> runFuture = workflowJob.scheduleBuild2(0);
+        assert runFuture != null;
+        WorkflowRun run = runFuture.get();
+
+        // ASSERT
+        assertEquals(Result.FAILURE, run.getResult());
+        assertTrue(run.getLog(), run.getLog().contains("ERROR: serviceUnavailableTimeoutInSeconds must be at least 10"));
+    }
+
+    @Theory
     public void submitSigningRequest_withMissingField_fails() throws Exception {
         configureGlobalConfig();
 
@@ -372,7 +385,9 @@ public class SubmitSigningRequestStepEndToEndTest {
 
         // ASSERT
         assertEquals(Result.FAILURE, run.getResult());
-        assertTrue(run.getLog().contains("SignPathStepInvalidArgumentException"));
+        assertTrue(run.getLog(), run.getLog().contains("ERROR: organizationId must be set"));
+        // an AbortException is reported without a stack trace
+        assertFalse(run.getLog(), run.getLog().contains("\tat "));
     }
 
     @Theory
@@ -569,30 +584,13 @@ public class SubmitSigningRequestStepEndToEndTest {
     }
 
     private void assertArtifactArchived(WorkflowRun run, String artifactPath) throws IOException {
-        DefaultArtifactFileManager artifactFileManager = newArtifactFileManager(run);
-        try {
-            TemporaryFile file = artifactFileManager.retrieveArtifact(artifactPath);
-            TemporaryFileUtil.getContentAndDispose(file);
-        } catch (ArtifactNotFoundException ex) {
-            fail("Expected artifact '" + artifactPath + "' to be archived on Jenkins, but it was not found.");
-        }
+        assertNotNull("Expected artifact '" + artifactPath + "' to be archived on Jenkins, but it was not found.",
+                ArtifactUtil.readArtifact(run, artifactPath));
     }
 
     private void assertArtifactNotArchived(WorkflowRun run, String artifactPath) throws IOException {
-        DefaultArtifactFileManager artifactFileManager = newArtifactFileManager(run);
-        try {
-            artifactFileManager.retrieveArtifact(artifactPath);
-            fail("Expected artifact '" + artifactPath + "' NOT to be archived on Jenkins, but it was found.");
-        } catch (ArtifactNotFoundException expected) {
-            // correct behavior
-        }
-    }
-
-    private DefaultArtifactFileManager newArtifactFileManager(WorkflowRun run) throws IOException {
-        Launcher launcher = j.createLocalLauncher();
-        TaskListener listener = j.createTaskListener();
-        FingerprintMap fingerprintMap = j.jenkins.getFingerprintMap();
-        return new DefaultArtifactFileManager(fingerprintMap, run, launcher, listener);
+        assertNull("Expected artifact '" + artifactPath + "' NOT to be archived on Jenkins, but it was found.",
+                ArtifactUtil.readArtifact(run, artifactPath));
     }
 
     private String getMockUrl() {
