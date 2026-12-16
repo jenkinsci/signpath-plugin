@@ -18,6 +18,10 @@ See the [changelog](https://docs.signpath.io/changelog/?component=jenkins_plugin
 
 Please refer to [signpath.io/support](https://signpath.io/support)
 
+## Development
+
+See [RELEASING.md](https://github.com/jenkinsci/signpath-plugin/blob/main/RELEASING.md) for the release process.
+
 ## License
 
 Copyright by SignPath GmbH
