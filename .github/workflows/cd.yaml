@@ -1,18 +1,55 @@
+# Releases the plugin. Started manually, see RELEASING.md
 # Note: additional setup is required, see https://www.jenkins.io/redirect/continuous-delivery-of-plugins
 
 name: cd
 on:
   workflow_dispatch:
-  check_run:
-    types:
-      - completed
 
 permissions:
   checks: read
   contents: write
 
 jobs:
+  # Prevents accidental releases
+  verify-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify the branch
+        run: |
+          case "$GITHUB_REF" in
+            refs/heads/main | refs/heads/release/*) ;;
+            *)
+              echo "::error::Nothing was released. Releases are only allowed from main and release/* branches, not from $GITHUB_REF. See RELEASING.md"
+              exit 1
+              ;;
+          esac
+      - uses: actions/checkout@v7
+      - name: Verify that the version is new
+        run: |
+          revision=$(sed -n 's:.*<revision>\(.*\)</revision>.*:\1:p' pom.xml)
+          if [ -z "$revision" ]; then
+            echo "::error::Nothing was released. No <revision> found in pom.xml"
+            exit 1
+          fi
+          existing=$(git ls-remote --tags origin "refs/tags/$revision.*")
+          if [ -n "$existing" ]; then
+            echo "$existing"
+            echo "::error::Nothing was released. Version $revision has already been released, change <revision> in pom.xml. See RELEASING.md"
+            exit 1
+          fi
+      # maven-cd runs the same check, but silently skips the release and the workflow still succeeds
+      - name: Verify that ci.jenkins.io has passed
+        id: ci
+        uses: jenkins-infra/verify-ci-status-action@v1.2.2
+        with:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          output_result: false
+      - name: Explain the failure
+        if: failure() && steps.ci.outcome == 'failure'
+        run: echo "::error::Nothing was released. The latest 'Jenkins' check of commit $GITHUB_SHA has not passed (failed, still running or missing). See RELEASING.md"
+
   maven-cd:
+    needs: verify-release
     uses: jenkins-infra/github-reusable-workflows/.github/workflows/maven-cd.yml@v1
     secrets:
       MAVEN_USERNAME: ${{ secrets.MAVEN_USERNAME }}
