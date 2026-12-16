@@ -28,18 +28,21 @@ The release also creates the Git tag and the GitHub release with this version. D
 Usually, a patch is a normal release from `main` (e.g. `5.2.1`). A branch is only needed if `main` already contains changes that must not be part of the patch:
 
 1. Create a branch from the tag of the released version: `git switch -c release/5.2 5.2.0.407.ve0032819b_8d0`
-2. Add the fix, set `<revision>` to `5.2.1` and push the branch.
+2. Add the fix, set `<revision>` to `5.2.1` and push the branch. For version 5.2.0 and older, also copy `.github/workflows/cd.yaml` from `main`, because the old workflow doesn't have the checks against accidental releases.
 3. Wait for the `Jenkins` check of the latest commit on the branch, then run the `cd` workflow on this branch.
 4. Merge the fix into `main` as well, but only after the release (see below). Keep the version of `main` if it is already higher.
 
 ## Troubleshooting
 
-**The job `verify-ci` fails.** The latest `Jenkins` check of the commit has not passed, so nothing was released:
+**The job `verify-release` fails.** Nothing was released. The job prevents accidental releases, the error message shows the reason:
 
-* The build is still running: wait until it has passed and start the workflow again.
-* The build failed: fix the problem and start again with the new commit.
-* The check never finishes: push a new commit to get a new build, see below.
+* Wrong branch: releases are only allowed from `main` and `release/*` branches.
+* The version has already been released: change `<revision>` in `pom.xml`.
+* The latest `Jenkins` check of the commit has not passed:
+  * The build is still running: wait until it has passed and start the workflow again.
+  * The build failed: fix the problem and start again with the new commit.
+  * The check never finishes: push a new commit to get a new build, see below.
 
-The check belongs to the commit, not to the branch. A new branch or pull request with the same commit starts another build and blocks the release until that build has passed.
+The `Jenkins` check belongs to the commit, not to the branch. A new branch or pull request with the same commit starts another build and blocks the release until that build has passed.
 
 **Start a new build without changing anything.** Push an empty commit: `git commit --allow-empty -m "Trigger build"`
