@@ -2,7 +2,7 @@
 
 Releases are made directly from `main`. There are no release branches and no manually created tags.
 
-## Release a new version
+## Release process
 
 1. **Set the version.** Change `<revision>` in `pom.xml` (e.g. to `5.3.0`) in a pull request and merge it into `main`.
 2. **Wait for the build.** The `Jenkins` check of the merge commit on `main` must have passed. The build runs on [ci.jenkins.io](https://ci.jenkins.io/job/Plugins/job/signpath-plugin/job/main/) (login required) and takes about 15 minutes. The result is also shown at the commit on GitHub.
@@ -31,6 +31,17 @@ Usually, a patch is a normal release from `main` (e.g. `5.2.1`). A branch is onl
 2. Add the fix, set `<revision>` to `5.2.1` and push the branch. For version 5.2.0 and older, also copy `.github/workflows/cd.yaml` from `main`, because the old workflow doesn't have the checks against accidental releases.
 3. Wait for the `Jenkins` check of the latest commit on the branch, then run the `cd` workflow on this branch.
 4. Merge the fix into `main` as well, but only after the release (see below). Keep the version of `main` if it is already higher.
+
+## Testing pre-releases
+
+Pre-releases are not published. Build the plugin with `mvn package` and upload `target/signpath.hpi` to a Jenkins server (**Manage Jenkins > Plugins > Advanced settings > Deploy Plugin**).
+
+## Publishing credentials
+
+* **Type:** username and token for the Jenkins Maven repository, stored as the secrets `MAVEN_USERNAME` and `MAVEN_TOKEN` of the GitHub repository.
+* **Creation:** the Jenkins project creates the secrets, because continuous delivery is enabled for the plugin (`cd: enabled` in [plugin-signpath.yml](https://github.com/jenkins-infra/repository-permissions-updater/blob/master/permissions/plugin-signpath.yml)). Personal credentials are not needed.
+* **Permissions:** upload to the path of the plugin in the Maven repository. To start the `cd` workflow, a user needs write access to the GitHub repository.
+* **Rotation:** not done by us. If the upload fails with `Unauthorized`, the secrets have usually expired, see the [Jenkins documentation](https://www.jenkins.io/doc/developer/publishing/releasing-cd/).
 
 ## Troubleshooting
 
